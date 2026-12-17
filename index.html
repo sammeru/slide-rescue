@@ -418,8 +418,10 @@ function oaClient(base,key,models){
   for(let t=0;t<8;t++){
    const body={model:models[mi],messages:[{role:'user',content}],max_tokens:o.maxTokens||4096};
    if(think)body.thinking={type:'disabled'};
-   let r;try{r=await fetch(base+'/chat/completions',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+key},body:JSON.stringify(body),signal:o.signal})}
-   catch(e){if(e?.name==='AbortError')throw e;throw aerr('network')}
+   // Some AI services (Z.ai) answer the browser's CORS pre-check only some of the time. A failed pre-check never sends the
+   // request itself, so retrying is safe; once one pre-check passes, the browser caches it and later calls go straight through.
+   let r;for(let n=0;;n++){try{r=await fetch(base+'/chat/completions',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+key},body:JSON.stringify(body),signal:o.signal});break}
+    catch(e){if(e?.name==='AbortError'||o.signal?.aborted)throw e;if(n>=30)throw aerr('network');o.onConnect?.(n);await sleep(250+n*100,o.signal)}}
    if(r.ok){const j=await r.json(),c=j.choices?.[0];let text=c?.message?.content;if(Array.isArray(text))text=text.map(p=>p.text||'').join('');
     text=String(text||'').replace(/<\|begin_of_box\|>|<\|end_of_box\|>/g,'').trim();if(!text)throw aerr('empty');o.onText?.({text,delta:text});return{text,truncated:c?.finish_reason==='length'}}
    const msg=await r.text().catch(()=>'');
@@ -432,7 +434,7 @@ function oaClient(base,key,models){
  const parse=t=>{try{return JSON.parse(t)}catch{}const a=t.search(/[{[]/),b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));if(a>=0&&b>a)return JSON.parse(t.slice(a,b+1));throw aerr('bad_json')};
  call.json=async(input,o={})=>parse((await call(input+'\n\nReply with the JSON only, no other text.',o)).text);
  call.limits=async()=>({images:true});
- call.check=()=>call('Reply with the single word OK.',{maxTokens:16});
+ call.check=onConnect=>call('Reply with the single word OK.',{maxTokens:16,onConnect});
  return call}
 const makeClient=c=>c.prov==='gemini'?geminiClient(c.key):c.prov==='zai'?oaClient(PROV.zai.base,c.key,PROV.zai.models):oaClient(c.base||'',c.key,[c.model||'']);
 const aiErr=e=>e?.code==='rate_limited'?`${AIN()} is busy or the free limit was reached. Try again in a minute.`:e?.code==='quota'?`Your ${AIN()} account is out of free use. Check it on the service’s website.`:e?.code==='bad_key'?'The AI key was refused. Check it under “AI key”.':e?.code==='bad_model'?'The AI service didn’t recognise the model. Check it under “AI key”.':e?.code==='network'?`Couldn’t reach ${AIN()}. Check your connection.`:e?.code==='not_granted'?`${AIN()} access was not allowed for this page.`:'';
@@ -450,7 +452,7 @@ $('keyF').addEventListener('submit',async e=>{
  if(c.prov==='other'){c.base=$('baseIn').value.trim();c.model=$('modelIn').value.trim();if(!/^https:\/\//.test(c.base)||!c.model){m.textContent='Fill in an https:// API address and a model name.';m.className='msg bad';return}}
  if(!c.key){m.textContent='Paste your key first.';m.className='msg bad';return}
  $('keySave').disabled=true;m.className='msg';m.textContent='Checking the key…';
- try{await makeClient(c).check()}catch(x){m.className='msg bad';m.textContent=x?.code==='bad_key'?'The service refused that key. Copy it again and paste it.':x?.code==='bad_model'?'The service didn’t recognise that model name.':x?.code==='quota'?'That account has no free use left.':x?.code==='network'?'Couldn’t reach the service from this browser. Check your connection, or try another service.':'The service answered with an error. Try again, or try another service.';$('keySave').disabled=false;return}
+ try{await makeClient(c).check(n=>{if(n>=3)m.textContent='Connecting to the service… this can take a few seconds.'})}catch(x){m.className='msg bad';m.textContent=x?.code==='bad_key'?'The service refused that key. Copy it again and paste it.':x?.code==='bad_model'?'The service didn’t recognise that model name.':x?.code==='quota'?'That account has no free use left.':x?.code==='network'?'Couldn’t reach the service from this browser. Check your connection, or try another service.':'The service answered with an error. Try again, or try another service.';$('keySave').disabled=false;return}
  $('keySave').disabled=false;try{localStorage.setItem(AIK,JSON.stringify(c));localStorage.removeItem(GKEY)}catch{}
  S.ai=null;setAI();refreshAI();$('keyDlg').close();
  if(pendingFile){const f=pendingFile;pendingFile=null;handleFile(f)}
