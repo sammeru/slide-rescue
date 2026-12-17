@@ -220,6 +220,11 @@ body:not(.exam) #exam{display:none}
 #keyDlg ol{padding-left:20px;margin:0 0 14px}
 #keyDlg li{margin-bottom:6px}
 #keyDlg input{font-family:ui-monospace,monospace}
+#keyDlg select{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--tint);padding:0 12px;font-size:16px;margin-bottom:12px}
+#keyDlg label.small,#keyDlg .two .small{display:block;font-weight:600;margin-bottom:4px}
+#keyDlg #provHelp ol{margin:0 0 14px}
+#keyDlg .two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+@media(max-width:520px){#keyDlg .two{grid-template-columns:minmax(0,1fr)}}
 #keyDlg .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 #keyDlg .msg{min-height:1.4em;margin:8px 0 0;font-size:15px}
 #keyDlg .msg.bad{color:var(--acc-ink);font-weight:600}
@@ -257,14 +262,16 @@ body:not(.exam) #exam{display:none}
 </header>
 <dialog id="keyDlg" aria-labelledby="keyH"><form method="dialog" id="keyF">
  <h2 id="keyH">Connect a free AI key</h2>
- <p>Slide Rescue needs an AI model to read the slides and explain them. Google gives out Gemini keys for free.</p>
- <ol><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in with any Google account.</li>
- <li>Click <b>Create API key</b> and copy it.</li><li>Paste it here.</li></ol>
- <label for="keyIn" class="small">Gemini API key</label>
- <input id="keyIn" autocomplete="off" spellcheck="false" placeholder="AIza…">
+ <p>Slide Rescue needs an AI model to read the slides and explain them. Pick a service, get a free key from it and paste it here.</p>
+ <label for="provSel" class="small">AI service</label>
+ <select id="provSel"><option value="zai">Z.ai GLM (works in Hong Kong)</option><option value="gemini">Google Gemini (not in Hong Kong or China)</option><option value="other">Another OpenAI-style service</option></select>
+ <div id="provHelp"></div>
+ <div id="provOther" class="two"><label><span class="small">API address</span><input id="baseIn" autocomplete="off" spellcheck="false" placeholder="https://…/v1"></label><label><span class="small">Model (must read images)</span><input id="modelIn" autocomplete="off" spellcheck="false" placeholder="model name"></label></div>
+ <label for="keyIn" class="small">API key</label>
+ <input id="keyIn" autocomplete="off" spellcheck="false" placeholder="Paste your key">
  <p class="msg" id="keyMsg" role="status"></p>
  <div class="row"><button class="btn pri" id="keySave" value="save">Save key</button><button class="btn" id="keyDel" value="del" type="button">Remove key</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
- <p class="fine">The key is saved only in this browser and is sent only to Google. Slides you rescue are sent to Google’s Gemini API. On the free tier Google may use what you send to improve its products, so don’t upload anything confidential. The free tier also has a per-minute limit, so big decks pause now and then.</p>
+ <p class="fine" id="provFine"></p>
 </form></dialog>
 <div id="status" role="status"><p id="stText">Working…</p><div class="bar"><i id="stBar"></i></div><button class="btn" id="stopBtn">Stop</button></div>
 <main>
@@ -341,7 +348,7 @@ function welcome(){
  <ol><li><b>1</b><span>Upload your slides as a PDF (export them from PowerPoint or Keynote if needed).</span></li>
  <li><b>2</b><span>${S.ai==='claude'?'Claude':'AI'} explains each slide: what the figure shows, what to remember, key terms and a check-yourself question.</span></li>
  <li><b>3</b><span>Open Exam practice to get past-paper-style questions with mark schemes. Upload a real past paper to copy its format.</span></li></ol>
- <p class="fine">${S.ai==='claude'?'Your decks are saved only in this browser. Each slide image is sent to Claude to be explained, using your own Claude account. A deck of about 80 slides takes a few minutes.':'Your decks are saved only in this browser. The first time, you’ll paste a free Gemini key from Google, which takes about two minutes. Each slide image is then sent to Gemini to be explained.'}</p>
+ <p class="fine">${S.ai==='claude'?'Your decks are saved only in this browser. Each slide image is sent to Claude to be explained, using your own Claude account. A deck of about 80 slides takes a few minutes.':'Your decks are saved only in this browser. The first time, you’ll paste a free AI key (Z.ai works in Hong Kong), which takes a couple of minutes. Each slide image is then sent to that service to be explained.'}</p>
  </div>
  <div aria-hidden="true"><div class="ba">
   <div><div class="bad"><div class="ttl"></div><div class="pic">just a diagram</div></div><p class="lab">The slide you got</p></div>
@@ -355,15 +362,26 @@ function go(n,push=true){if(!S.deck)return;if(S.mode==='exam')setMode('slides',f
 function renderDecks(){document.body.classList.toggle('nodeck',!S.decks.length);$('expBtn').hidden=!S.downloads||!S.deck;$('deckSel').innerHTML=S.decks.map(d=>`<option value="${esc(d.id)}" ${d===S.deck?'selected':''}>${esc(d.title)}${d.id==='example'?' (example)':''}</option>`).join('');$('delBtn').hidden=!S.deck||S.deck.id==='example'}
 function openDeck(d,n=1){S.deck=d||null;renderDecks();if(!d){S.mode==='exam'?renderExam():welcome();return}if(S.mode==='exam'){S.n=n;renderExam()}else go(n)}
 
-/* ---------- AI provider: Claude when the page runs in Claude, otherwise a Gemini key ---------- */
-const AIN=()=>S.ai==='gemini'?'Gemini':'Claude';
-const GKEY='sr-gemini-key';
-const getKey=()=>{try{return localStorage.getItem(GKEY)||''}catch{return''}};
+/* ---------- AI provider: Claude when the page runs in Claude, otherwise the visitor's own key ---------- */
+const PROV={
+ zai:{name:'GLM',base:'https://api.z.ai/api/paas/v4',models:['glm-4.6v-flash','glm-4v-flash'],conc:1,
+  help:'<ol><li>Open <a href="https://z.ai/manage-apikey/apikey-list" target="_blank" rel="noopener">z.ai</a> and sign up with an email address.</li><li>Go to <b>API Keys</b>, click <b>Create a new API key</b> and copy it.</li><li>Paste it below.</li></ol>',
+  fine:'The key is saved only in this browser and is sent only to Z.ai. Slides you rescue are sent to Z.ai’s free GLM vision model, so don’t upload anything confidential. The free model handles one slide at a time, so an 80-slide deck takes a while.'},
+ gemini:{name:'Gemini',conc:2,
+  help:'<ol><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in with a Google account.</li><li>Click <b>Create API key</b> and copy it.</li><li>Paste it below.</li></ol><p class="small muted">Google doesn’t offer this in Hong Kong or mainland China.</p>',
+  fine:'The key is saved only in this browser and is sent only to Google. On the free tier Google may use what you send to improve its products, so don’t upload anything confidential. The free tier has a per-minute limit, so big decks pause now and then.'},
+ other:{name:'the AI',conc:1,
+  help:'<p>Any service with an OpenAI-style chat API and a model that can read images, for example Alibaba’s Qwen or SiliconFlow. Copy the API address and a vision model name from its documentation.</p>',
+  fine:'The key is saved only in this browser and is sent only to the address you enter.'}};
+const AIK='sr-ai',GKEY='sr-gemini-key';
+const getCfg=()=>{try{const c=JSON.parse(localStorage.getItem(AIK)||'null');if(c?.key)return c;const k=localStorage.getItem(GKEY);if(k)return{prov:'gemini',key:k}}catch{}return null};
+const AIN=()=>S.ai==='claude'?'Claude':S.ai?(PROV[S.ai]?.name||'the AI'):'the AI';
 const sleep=(ms,sig)=>new Promise((res,rej)=>{if(sig?.aborted)return rej(new DOMException('','AbortError'));const t=setTimeout(res,ms);sig?.addEventListener('abort',()=>{clearTimeout(t);rej(new DOMException('','AbortError'))},{once:true})});
 const blob64=b=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=j;f.readAsDataURL(b)});
+const aerr=(code,m)=>Object.assign(new Error(m||code),{code});
 function geminiClient(key){
  const G='https://generativelanguage.googleapis.com/v1beta/';let model=null;
- const err=(code,m)=>Object.assign(new Error(m||code),{code});
+ const err=aerr;
  const pick=async()=>{
   if(model)return model;
   const r=await fetch(G+'models?pageSize=1000',{headers:{'x-goog-api-key':key}});
@@ -385,28 +403,56 @@ function geminiClient(key){
    if((r.status===429||r.status>=500)&&t<4){
     let w=20000*(t+1);try{const d=((await r.json()).error?.details||[]).find(x=>x.retryDelay)?.retryDelay;if(d)w=parseFloat(d)*1000+1500}catch{}
     if(w>90000)throw err('rate_limited');
-    if(S.job)status(`Gemini’s free limit was reached. Waiting ${Math.ceil(w/1000)} seconds, then carrying on…`);
+    if(S.job)status(`The free limit was reached. Waiting ${Math.ceil(w/1000)} seconds, then carrying on…`);
     await sleep(w,o.signal);continue}
    throw err(r.status===429?'rate_limited':r.status===400||r.status===401||r.status===403?'bad_key':'error')}};
  const parse=t=>{try{return JSON.parse(t)}catch{}const a=t.search(/[{[]/),b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));if(a>=0&&b>a)return JSON.parse(t.slice(a,b+1));throw err('bad_json')};
  call.json=async(input,o={})=>parse((await call(input,{...o,json:true})).text);
  call.limits=async()=>({images:true});call.check=pick;
  return call}
-const aiErr=e=>e?.code==='rate_limited'?`${AIN()} is busy or the free limit was reached. Try again in a minute.`:e?.code==='bad_key'?'The Gemini key was refused. Check it under “AI key”.':e?.code==='not_granted'?`${AIN()} access was not allowed for this page.`:'';
-function setGemini(){const k=getKey();if(S.ai==='claude')return;S.ai=k?'gemini':null;S.sample=k?geminiClient(k):null}
-function refreshAI(){$('keyBtn').hidden=S.ai==='claude';$('keyBtn').textContent=S.ai==='gemini'?'AI key ✓':'Add AI key';if(S.mode==='exam')renderExam();else renderSlide()}
+function oaClient(base,key,models){
+ base=base.replace(/\/+$/,'');let mi=0,think=/z\.ai|bigmodel/.test(base);
+ const call=async(input,o={})=>{
+  const content=[{type:'text',text:typeof input==='string'?input:input.map(x=>x.content).join('\n\n')}];
+  for(const b of o.images||[])content.push({type:'image_url',image_url:{url:'data:'+(b.type||'image/jpeg')+';base64,'+await blob64(b)}});
+  for(let t=0;t<8;t++){
+   const body={model:models[mi],messages:[{role:'user',content}],max_tokens:o.maxTokens||4096};
+   if(think)body.thinking={type:'disabled'};
+   let r;try{r=await fetch(base+'/chat/completions',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+key},body:JSON.stringify(body),signal:o.signal})}
+   catch(e){if(e?.name==='AbortError')throw e;throw aerr('network')}
+   if(r.ok){const j=await r.json(),c=j.choices?.[0];let text=c?.message?.content;if(Array.isArray(text))text=text.map(p=>p.text||'').join('');
+    text=String(text||'').replace(/<\|begin_of_box\|>|<\|end_of_box\|>/g,'').trim();if(!text)throw aerr('empty');o.onText?.({text,delta:text});return{text,truncated:c?.finish_reason==='length'}}
+   const msg=await r.text().catch(()=>'');
+   if(r.status===400&&think&&/thinking/i.test(msg)){think=false;continue}
+   if((r.status===400||r.status===404)&&/model/i.test(msg)&&mi<models.length-1){mi++;continue}
+   if(r.status===401||r.status===403)throw aerr('bad_key');
+   if((r.status===429||r.status>=500)&&t<5&&!/balance|quota|insufficient|recharge|余额/i.test(msg)){const w=12000*(t+1);if(S.job)status(`The free limit was reached. Waiting ${Math.ceil(w/1000)} seconds, then carrying on…`);await sleep(w,o.signal);continue}
+   throw aerr(r.status===429?(/balance|quota|insufficient|recharge|余额/i.test(msg)?'quota':'rate_limited'):(r.status===400||r.status===404)&&/model/i.test(msg)?'bad_model':'error')}
+  throw aerr('error')};
+ const parse=t=>{try{return JSON.parse(t)}catch{}const a=t.search(/[{[]/),b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));if(a>=0&&b>a)return JSON.parse(t.slice(a,b+1));throw aerr('bad_json')};
+ call.json=async(input,o={})=>parse((await call(input+'\n\nReply with the JSON only, no other text.',o)).text);
+ call.limits=async()=>({images:true});
+ call.check=()=>call('Reply with the single word OK.',{maxTokens:16});
+ return call}
+const makeClient=c=>c.prov==='gemini'?geminiClient(c.key):c.prov==='zai'?oaClient(PROV.zai.base,c.key,PROV.zai.models):oaClient(c.base||'',c.key,[c.model||'']);
+const aiErr=e=>e?.code==='rate_limited'?`${AIN()} is busy or the free limit was reached. Try again in a minute.`:e?.code==='quota'?`Your ${AIN()} account is out of free use. Check it on the service’s website.`:e?.code==='bad_key'?'The AI key was refused. Check it under “AI key”.':e?.code==='bad_model'?'The AI service didn’t recognise the model. Check it under “AI key”.':e?.code==='network'?`Couldn’t reach ${AIN()}. Check your connection.`:e?.code==='not_granted'?`${AIN()} access was not allowed for this page.`:'';
+function setAI(){if(S.ai==='claude')return;const c=getCfg();S.ai=c?c.prov:null;S.sample=c?makeClient(c):null;S.conc=c?PROV[c.prov]?.conc||1:2}
+function refreshAI(){$('keyBtn').hidden=S.ai==='claude';$('keyBtn').textContent=S.ai?'AI key ✓':'Add AI key';if(S.mode==='exam')renderExam();else renderSlide()}
 let pendingFile=null;
-function openKey(){$('keyIn').value=getKey();$('keyMsg').textContent='';$('keyMsg').className='msg';$('keyDel').hidden=!getKey();$('keyDlg').showModal()}
+function showProv(){const v=$('provSel').value,P=PROV[v];$('provHelp').innerHTML=P.help;$('provFine').textContent=P.fine;$('provOther').hidden=v!=='other';$('keyMsg').textContent='';$('keyMsg').className='msg'}
+function openKey(){const c=getCfg();$('provSel').value=c?.prov||'zai';$('keyIn').value=c?.key||'';$('baseIn').value=c?.base||'';$('modelIn').value=c?.model||'';showProv();$('keyDel').hidden=!c;$('keyDlg').showModal()}
+$('provSel').addEventListener('change',showProv);
 $('keyBtn').addEventListener('click',openKey);
-$('keyDel').addEventListener('click',()=>{try{localStorage.removeItem(GKEY)}catch{}setGemini();refreshAI();$('keyDlg').close()});
+$('keyDel').addEventListener('click',()=>{try{localStorage.removeItem(AIK);localStorage.removeItem(GKEY)}catch{}S.ai=null;setAI();refreshAI();$('keyDlg').close()});
 $('keyF').addEventListener('submit',async e=>{
  if(e.submitter?.value!=='save'){pendingFile=null;return}
- e.preventDefault();const k=$('keyIn').value.trim();const m=$('keyMsg');
- if(!k){m.textContent='Paste your key first.';m.className='msg bad';return}
+ e.preventDefault();const m=$('keyMsg');const c={prov:$('provSel').value,key:$('keyIn').value.trim()};
+ if(c.prov==='other'){c.base=$('baseIn').value.trim();c.model=$('modelIn').value.trim();if(!/^https:\/\//.test(c.base)||!c.model){m.textContent='Fill in an https:// API address and a model name.';m.className='msg bad';return}}
+ if(!c.key){m.textContent='Paste your key first.';m.className='msg bad';return}
  $('keySave').disabled=true;m.className='msg';m.textContent='Checking the key…';
- try{await geminiClient(k).check()}catch(x){m.className='msg bad';m.textContent=x?.code==='bad_key'?'Google refused that key. Copy it again from AI Studio.':'Could not reach Google. Check your connection and try again.';$('keySave').disabled=false;return}
- $('keySave').disabled=false;try{localStorage.setItem(GKEY,k)}catch{}
- setGemini();refreshAI();$('keyDlg').close();
+ try{await makeClient(c).check()}catch(x){m.className='msg bad';m.textContent=x?.code==='bad_key'?'The service refused that key. Copy it again and paste it.':x?.code==='bad_model'?'The service didn’t recognise that model name.':x?.code==='quota'?'That account has no free use left.':x?.code==='network'?'Couldn’t reach the service from this browser. Check your connection, or try another service.':'The service answered with an error. Try again, or try another service.';$('keySave').disabled=false;return}
+ $('keySave').disabled=false;try{localStorage.setItem(AIK,JSON.stringify(c));localStorage.removeItem(GKEY)}catch{}
+ S.ai=null;setAI();refreshAI();$('keyDlg').close();
  if(pendingFile){const f=pendingFile;pendingFile=null;handleFile(f)}
  else if(S.deck&&S.deck.slides.some(s=>s.pending)&&!S.job)rescueRest(S.deck)});
 
@@ -499,12 +545,12 @@ async function handleFile(f){
  }finally{S.job=null;$('stopBtn').hidden=true;$('upBtn').disabled=false;setTimeout(()=>{if(!S.job)$('status').classList.remove('on')},6000);renderList();renderSlide()}
 }
 
-const rescueMsg=e=>e?.name==='AbortError'?'Stopped. Finished slides are saved.':e?.code==='rate_limited'?`${AIN()} is busy or the free limit was reached. Slides done so far are saved; explain the rest later.`:e?.code==='bad_key'?'The Gemini key was refused. Check it under “AI key”.':e?.code==='not_granted'?`${AIN()} access was not allowed, so slides were loaded without explanations.`:'';
+const rescueMsg=e=>e?.name==='AbortError'?'Stopped. Finished slides are saved.':e?.code==='rate_limited'?`${AIN()} is busy or the free limit was reached. Slides done so far are saved; explain the rest later.`:e?.code==='bad_key'?'The AI key was refused. Check it under “AI key”.':e?.code==='quota'?`Your ${AIN()} account is out of free use.`:e?.code==='not_granted'?`${AIN()} access was not allowed, so slides were loaded without explanations.`:'';
 async function runRescue(deck,idx,ctl,f0=0){
  const N=idx.length;let done=0;const queue=[...idx];
  const worker=async()=>{while(queue.length){if(ctl.signal.aborted)return;const i=queue.shift();await rescueOne(deck,i);done++;status(`Rescuing slides with ${AIN()}: ${done} of ${N} done`,f0+(1-f0)*done/N)}};
  status(`Rescuing slides with ${AIN()}: 0 of ${N} done`,f0);
- await Promise.all([worker(),worker()]);
+ await Promise.all(Array.from({length:S.ai==='claude'?2:(S.conc||1)},worker));
  status(ctl.signal.aborted?'Stopped. Finished slides are saved.':`Done. All ${N} slides rescued.`,1);
 }
 async function rescueRest(deck){
@@ -716,7 +762,7 @@ async function start(saved){
  if(saved?.paper){const pp=S.papers.find(x=>x.id===saved.paper&&x.deckId===want?.id);if(pp)pickPaper(pp)}
  openDeck(want,m?+m[1]:saved?.n||1);
  window.claude?.hot?.snapshot?.(()=>({deck:S.deck?.id,n:S.n,mode:S.mode,paper:S.paper?.id,ask:$('askQ')?.value||''}));
- setGemini();refreshAI();
+ setAI();refreshAI();
  Promise.resolve(window.claude?.use?.('sample')).then(async s=>{if(!s)return;try{const l=await s.limits();if(l&&l.images===false)return}catch{}S.ai='claude';S.sample=s;refreshAI()}).catch(()=>{});
  const plainDl={save:async({filename,data})=>{const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);return{status:'saved'}}};
  if(!window.claude){S.downloads=plainDl;$('expBtn').hidden=!S.deck}
