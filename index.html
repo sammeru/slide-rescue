@@ -273,7 +273,7 @@ body:not(.exam) #exam{display:none}
  <div class="row"><button class="btn pri" id="keySave" value="save">Save key</button><button class="btn" id="keyDel" value="del" type="button">Remove key</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
  <p class="fine" id="provFine"></p>
 </form></dialog>
-<div id="status" role="status"><p id="stText">Working…</p><div class="bar"><i id="stBar"></i></div><button class="btn" id="stopBtn">Stop</button></div>
+<div id="status" role="status"><p id="stText">Working…</p><div class="bar"><i id="stBar"></i></div><button class="btn" id="stopBtn">Stop</button><button class="btn pri" id="restBtn" hidden>Finish the rest</button></div>
 <main>
  <nav id="rail" aria-label="Slides">
   <div class="filters">
@@ -364,7 +364,7 @@ function openDeck(d,n=1){S.deck=d||null;renderDecks();if(!d){S.mode==='exam'?ren
 
 /* ---------- AI provider: Claude when the page runs in Claude, otherwise the visitor's own key ---------- */
 const PROV={
- zai:{name:'GLM',base:'https://api.z.ai/api/paas/v4',models:['glm-4.6v-flash','glm-4v-flash'],conc:1,
+ zai:{name:'GLM',base:'https://api.z.ai/api/paas/v4',models:['glm-4.6v-flash','glm-4v-flash'],conc:1,gap:1500,
   help:'<ol><li>Open <a href="https://z.ai/manage-apikey/apikey-list" target="_blank" rel="noopener">z.ai</a> and sign up with an email address.</li><li>Go to <b>API Keys</b>, click <b>Create a new API key</b> and copy it.</li><li>Paste it below.</li></ol>',
   fine:'The key is saved only in this browser and is sent only to Z.ai. Slides you rescue are sent to Z.ai’s free GLM vision model, so don’t upload anything confidential. The free model handles one slide at a time, so an 80-slide deck takes a while.'},
  gemini:{name:'Gemini',conc:2,
@@ -410,12 +410,13 @@ function geminiClient(key){
  call.json=async(input,o={})=>parse((await call(input,{...o,json:true})).text);
  call.limits=async()=>({images:true});call.check=pick;
  return call}
-function oaClient(base,key,models){
- base=base.replace(/\/+$/,'');let mi=0,think=/z\.ai|bigmodel/.test(base);
+function oaClient(base,key,models,gap=0){
+ base=base.replace(/\/+$/,'');models=[...models];let mi=0,think=/z\.ai|bigmodel/.test(base),last=0;
  const call=async(input,o={})=>{
   const content=[{type:'text',text:typeof input==='string'?input:input.map(x=>x.content).join('\n\n')}];
   for(const b of o.images||[])content.push({type:'image_url',image_url:{url:'data:'+(b.type||'image/jpeg')+';base64,'+await blob64(b)}});
-  for(let t=0;t<8;t++){
+  for(let t=0,k=0,w=0;t<14;t++){
+   const since=Date.now()-last;if(since<gap)await sleep(gap-since,o.signal);last=Date.now();
    const body={model:models[mi],messages:[{role:'user',content}],max_tokens:o.maxTokens||4096};
    if(think)body.thinking={type:'disabled'};
    // Some AI services (Z.ai) answer the browser's CORS pre-check only some of the time. A failed pre-check never sends the
@@ -426,17 +427,23 @@ function oaClient(base,key,models){
     text=String(text||'').replace(/<\|begin_of_box\|>|<\|end_of_box\|>/g,'').trim();if(!text)throw aerr('empty');o.onText?.({text,delta:text});return{text,truncated:c?.finish_reason==='length'}}
    const msg=await r.text().catch(()=>'');
    if(r.status===400&&think&&/thinking/i.test(msg)){think=false;continue}
-   if((r.status===400||r.status===404)&&/model/i.test(msg)&&mi<models.length-1){mi++;continue}
+   if((r.status===400||r.status===404)&&/model/i.test(msg)&&models.length>1){models.splice(mi,1);mi%=models.length;continue}
    if(r.status===401||r.status===403)throw aerr('bad_key');
-   if((r.status===429||r.status>=500)&&t<5&&!/balance|quota|insufficient|recharge|余额/i.test(msg)){const w=12000*(t+1);if(S.job)status(`The free limit was reached. Waiting ${Math.ceil(w/1000)} seconds, then carrying on…`);await sleep(w,o.signal);continue}
-   throw aerr(r.status===429?(/balance|quota|insufficient|recharge|余额/i.test(msg)?'quota':'rate_limited'):(r.status===400||r.status===404)&&/model/i.test(msg)?'bad_model':'error')}
+   const quota=/"1113"|balance|insufficient|recharge|余额/i.test(msg);
+   if((r.status===429||r.status>=500)&&!quota&&t<13){
+    const busy=r.status>=500||/"1305"|overload|busy|繁忙/i.test(msg);
+    if(busy&&models.length>1)mi=(mi+1)%models.length;
+    w=Math.min(60000,(busy?4000:8000)*2**(k++))*(0.8+Math.random()*.4);
+    if(S.job||o.onWait)(o.onWait||status)(busy?`${AIN()}’s free model is busy right now (lots of people use it). Trying again in ${Math.ceil(w/1000)} s…`:`Hit ${AIN()}’s free speed limit. Waiting ${Math.ceil(w/1000)} s, then carrying on…`);
+    await sleep(w,o.signal);continue}
+   throw aerr(r.status===429?(quota?'quota':'rate_limited'):(r.status===400||r.status===404)&&/model/i.test(msg)?'bad_model':'error')}
   throw aerr('error')};
  const parse=t=>{try{return JSON.parse(t)}catch{}const a=t.search(/[{[]/),b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));if(a>=0&&b>a)return JSON.parse(t.slice(a,b+1));throw aerr('bad_json')};
  call.json=async(input,o={})=>parse((await call(input+'\n\nReply with the JSON only, no other text.',o)).text);
  call.limits=async()=>({images:true});
  call.check=onConnect=>call('Reply with the single word OK.',{maxTokens:16,onConnect});
  return call}
-const makeClient=c=>c.prov==='gemini'?geminiClient(c.key):c.prov==='zai'?oaClient(PROV.zai.base,c.key,PROV.zai.models):oaClient(c.base||'',c.key,[c.model||'']);
+const makeClient=c=>c.prov==='gemini'?geminiClient(c.key):c.prov==='zai'?oaClient(PROV.zai.base,c.key,PROV.zai.models,PROV.zai.gap):oaClient(c.base||'',c.key,[c.model||'']);
 const aiErr=e=>e?.code==='rate_limited'?`${AIN()} is busy or the free limit was reached. Try again in a minute.`:e?.code==='quota'?`Your ${AIN()} account is out of free use. Check it on the service’s website.`:e?.code==='bad_key'?'The AI key was refused. Check it under “AI key”.':e?.code==='bad_model'?'The AI service didn’t recognise the model. Check it under “AI key”.':e?.code==='network'?`Couldn’t reach ${AIN()}. Check your connection.`:e?.code==='not_granted'?`${AIN()} access was not allowed for this page.`:'';
 function setAI(){if(S.ai==='claude')return;const c=getCfg();S.ai=c?c.prov:null;S.sample=c?makeClient(c):null;S.conc=c?PROV[c.prov]?.conc||1:2}
 function refreshAI(){$('keyBtn').hidden=S.ai==='claude';$('keyBtn').textContent=S.ai?'AI key ✓':'Add AI key';if(S.mode==='exam')renderExam();else renderSlide()}
@@ -496,7 +503,8 @@ async function rescueOne(deck,i,single){
  }catch(e){
   if(e?.name==='AbortError'||S.job?.ctl.signal.aborted)throw e;
   s.pending=true;s.error=aiErr(e)||`${AIN()} could not rescue this slide. Try again.`;
-  if(e?.code==='rate_limited'||e?.code==='not_granted'||e?.code==='bad_key')throw e;
+  if(e?.code==='not_granted'||e?.code==='bad_key'||e?.code==='quota')throw e;
+  if(e?.code==='rate_limited'){saveDeck(deck);if(deck===S.deck){renderList();if(S.n===i+1)renderSlide()}return 'rl'}
  }
  saveDeck(deck);
  if(deck===S.deck){renderList();if(S.n===i+1)renderSlide()}
@@ -544,22 +552,26 @@ async function handleFile(f){
   await runRescue(deck,deck.slides.map((_,i)=>i),ctl,.15);
  }catch(e){
   status(rescueMsg(e)||(/load/.test(e?.message)?'Could not load the PDF reader. Check your connection and try again.':'Could not read that PDF.'));
- }finally{S.job=null;$('stopBtn').hidden=true;$('upBtn').disabled=false;setTimeout(()=>{if(!S.job)$('status').classList.remove('on')},6000);renderList();renderSlide()}
+ }finally{S.job=null;$('stopBtn').hidden=true;$('upBtn').disabled=false;const left=S.sample&&S.deck?.slides.some(s=>s.pending);$('restBtn').hidden=!left;if(!left)setTimeout(()=>{if(!S.job)$('status').classList.remove('on')},6000);renderList();renderSlide()}
 }
 
 const rescueMsg=e=>e?.name==='AbortError'?'Stopped. Finished slides are saved.':e?.code==='rate_limited'?`${AIN()} is busy or the free limit was reached. Slides done so far are saved; explain the rest later.`:e?.code==='bad_key'?'The AI key was refused. Check it under “AI key”.':e?.code==='quota'?`Your ${AIN()} account is out of free use.`:e?.code==='not_granted'?`${AIN()} access was not allowed, so slides were loaded without explanations.`:'';
 async function runRescue(deck,idx,ctl,f0=0){
  const N=idx.length;let done=0;const queue=[...idx];
- const worker=async()=>{while(queue.length){if(ctl.signal.aborted)return;const i=queue.shift();await rescueOne(deck,i);done++;status(`Rescuing slides with ${AIN()}: ${done} of ${N} done`,f0+(1-f0)*done/N)}};
+ const tries={};
+ const worker=async()=>{while(queue.length){if(ctl.signal.aborted)return;const i=queue.shift();
+  if(await rescueOne(deck,i)==='rl'&&(tries[i]=(tries[i]||0)+1)<3){queue.push(i);status(`${AIN()} is very busy. Pausing a minute, then carrying on (${done} of ${N} done)…`);await sleep(60000,ctl.signal);continue}
+  done++;status(`Rescuing slides with ${AIN()}: ${done} of ${N} done`,f0+(1-f0)*done/N)}};
  status(`Rescuing slides with ${AIN()}: 0 of ${N} done`,f0);
  await Promise.all(Array.from({length:S.ai==='claude'?2:(S.conc||1)},worker));
- status(ctl.signal.aborted?'Stopped. Finished slides are saved.':`Done. All ${N} slides rescued.`,1);
+ const left=deck.slides.filter(s=>s.pending).length;
+ status(ctl.signal.aborted?'Stopped. Finished slides are saved.':left?`Done for now: ${left} slide${left>1?'s':''} still need explaining because ${AIN()} was too busy. Use “Finish the rest” later.`:`Done. All ${N} slides rescued.`,1);
 }
 async function rescueRest(deck){
  if(S.job||!S.sample)return;const idx=deck.slides.map((s,i)=>s.pending?i:-1).filter(i=>i>=0);if(!idx.length)return;
- const ctl=new AbortController();S.job={ctl};$('stopBtn').hidden=false;$('upBtn').disabled=true;
+ const ctl=new AbortController();S.job={ctl};$('stopBtn').hidden=false;$('restBtn').hidden=true;$('upBtn').disabled=true;
  try{await runRescue(deck,idx,ctl)}catch(e){status(rescueMsg(e)||'Something went wrong. Finished slides are saved.')}
- finally{S.job=null;$('stopBtn').hidden=true;$('upBtn').disabled=false;setTimeout(()=>{if(!S.job)$('status').classList.remove('on')},6000);renderList();renderSlide()}
+ finally{S.job=null;$('stopBtn').hidden=true;$('upBtn').disabled=false;const left=S.sample&&S.deck?.slides.some(s=>s.pending);$('restBtn').hidden=!left;if(!left)setTimeout(()=>{if(!S.job)$('status').classList.remove('on')},6000);renderList();renderSlide()}
 }
 
 /* ---------- export ---------- */
@@ -736,6 +748,7 @@ $('upBtn').addEventListener('click',()=>$('file').click());
 addEventListener('click',e=>{if(e.target.closest('[data-up]'))$('file').click()});
 $('file').addEventListener('change',e=>{handleFile(e.target.files[0]);e.target.value=''});
 $('stopBtn').addEventListener('click',()=>S.job?.ctl.abort());
+$('restBtn').addEventListener('click',()=>{$('restBtn').hidden=true;S.deck&&rescueRest(S.deck)});
 $('expBtn').addEventListener('click',exportDeck);
 $('delBtn').addEventListener('click',async()=>{const d=S.deck;if(!d||d.id==='example')return;if($('delBtn').dataset.sure!=='1'){$('delBtn').dataset.sure='1';$('delBtn').textContent='Tap again to remove';setTimeout(()=>{$('delBtn').dataset.sure='';$('delBtn').textContent='Remove deck'},3000);return}
  await idb.del(d.id);for(const x of papersFor(d))idb.papers.del(x.id);S.papers=S.papers.filter(x=>x.deckId!==d.id);S.decks=S.decks.filter(x=>x!==d);$('delBtn').dataset.sure='';$('delBtn').textContent='Remove deck';openDeck(S.decks[0])});
