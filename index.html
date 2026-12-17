@@ -261,10 +261,10 @@ body:not(.exam) #exam{display:none}
  </div>
 </header>
 <dialog id="keyDlg" aria-labelledby="keyH"><form method="dialog" id="keyF">
- <h2 id="keyH">Connect a free AI key</h2>
- <p>Slide Rescue needs an AI model to read the slides and explain them. Pick a service, get a free key from it and paste it here.</p>
+ <h2 id="keyH">Connect an AI key</h2>
+ <p>Slide Rescue needs an AI model to read the slides and explain them. Pick a service, get a key from it and paste it here. HKU students: use HKU GenAI.</p>
  <label for="provSel" class="small">AI service</label>
- <select id="provSel"><option value="zai">Z.ai GLM (works in Hong Kong, free, often busy)</option><option value="qwen">Alibaba Qwen (works in Hong Kong, faster, free allowance)</option><option value="gemini">Google Gemini (not in Hong Kong or China)</option><option value="other">Another OpenAI-style service</option></select>
+ <select id="provSel"><option value="hku">HKU GenAI (for HKU students)</option><option value="zai">Z.ai GLM (works in Hong Kong, free, often busy)</option><option value="qwen">Alibaba Qwen (works in Hong Kong, faster, free allowance)</option><option value="gemini">Google Gemini (not in Hong Kong or China)</option><option value="other">Another OpenAI-style service</option></select>
  <div id="provHelp"></div>
  <div id="provOther" class="two"><label><span class="small">API address</span><input id="baseIn" autocomplete="off" spellcheck="false" placeholder="https://…/v1"></label><label><span class="small">Model (must read images)</span><input id="modelIn" autocomplete="off" spellcheck="false" placeholder="model name"></label></div>
  <label for="keyIn" class="small">API key</label>
@@ -348,7 +348,7 @@ function welcome(){
  <ol><li><b>1</b><span>Upload your slides as a PDF (export them from PowerPoint or Keynote if needed).</span></li>
  <li><b>2</b><span>${S.ai==='claude'?'Claude':'AI'} explains each slide: what the figure shows, what to remember, key terms and a check-yourself question.</span></li>
  <li><b>3</b><span>Open Exam practice to get past-paper-style questions with mark schemes. Upload a real past paper to copy its format.</span></li></ol>
- <p class="fine">${S.ai==='claude'?'Your decks are saved only in this browser. Each slide image is sent to Claude to be explained, using your own Claude account. A deck of about 80 slides takes a few minutes.':'Your decks are saved only in this browser. The first time, you’ll paste a free AI key (Z.ai works in Hong Kong), which takes a couple of minutes. Each slide image is then sent to that service to be explained.'}</p>
+ <p class="fine">${S.ai==='claude'?'Your decks are saved only in this browser. Each slide image is sent to Claude to be explained, using your own Claude account. A deck of about 80 slides takes a few minutes.':'Your decks are saved only in this browser. The first time, you’ll paste an AI key (HKU students can use their HKU GenAI key; Z.ai and Qwen also work in Hong Kong), which takes a couple of minutes. Each slide image is then sent to that service to be explained.'}</p>
  </div>
  <div aria-hidden="true"><div class="ba">
   <div><div class="bad"><div class="ttl"></div><div class="pic">just a diagram</div></div><p class="lab">The slide you got</p></div>
@@ -364,6 +364,9 @@ function openDeck(d,n=1){S.deck=d||null;renderDecks();if(!d){S.mode==='exam'?ren
 
 /* ---------- AI provider: Claude when the page runs in Claude, otherwise the visitor's own key ---------- */
 const PROV={
+ hku:{name:'HKU Gemini',base:'https://api.hku.hk/gemini/student',auth:'api-key',models:['gemini-3.5-flash','gemini-3-flash-preview','gemini-2.5-flash'],extra:{reasoning_effort:'minimal'},conc:2,gap:1100,
+  help:'<ol><li>Open <a href="https://developer.hku.hk" target="_blank" rel="noopener">developer.hku.hk</a> and sign in with your HKU account.</li><li>Find the <b>student-genai-services</b> product and click <b>Subscribe</b>. Name it like <i>student-genai-services.u1234567.slide-rescue</i> with your own UID.</li><li>Once ITS approves it, open your profile, find that subscription and copy its <b>Primary key</b>.</li><li>Paste it below.</li></ol>',
+  fine:'The key is saved only in this browser and is sent only to HKU’s API gateway, which passes slides to Google Gemini. It uses the same monthly AI credits as the HKU GenAI web app, and they reset on the 1st.'},
  zai:{name:'GLM',base:'https://api.z.ai/api/paas/v4',models:['glm-4.6v-flash','glm-4v-flash'],conc:1,gap:1500,
   help:'<ol><li>Open <a href="https://z.ai/manage-apikey/apikey-list" target="_blank" rel="noopener">z.ai</a> and sign up with an email address.</li><li>Go to <b>API Keys</b>, click <b>Create a new API key</b> and copy it.</li><li>Paste it below.</li></ol>',
   fine:'The key is saved only in this browser and is sent only to Z.ai. Slides you rescue are sent to Z.ai’s free GLM vision model, so don’t upload anything confidential. The free model handles one slide at a time, so an 80-slide deck takes a while.'},
@@ -413,7 +416,8 @@ function geminiClient(key){
  call.json=async(input,o={})=>parse((await call(input,{...o,json:true})).text);
  call.limits=async()=>({images:true});call.check=pick;
  return call}
-function oaClient(base,key,models,gap=0){
+function oaClient(base,key,models,gap=0,opt={}){
+ let extra={...(opt.extra||{})};
  base=base.replace(/\/+$/,'');models=[...models];let mi=0,think=/z\.ai|bigmodel/.test(base),last=0;
  // drop a model that is missing or out of free use; another request may already have dropped it
  const drop=name=>{const cur=models[mi];const k=models.indexOf(name);if(k>=0&&models.length>1)models.splice(k,1);mi=Math.max(0,models.indexOf(cur))};
@@ -423,17 +427,18 @@ function oaClient(base,key,models,gap=0){
   for(let t=0,k=0,w=0;t<14;t++){
    const since=Date.now()-last;if(since<gap)await sleep(gap-since,o.signal);last=Date.now();
    const body={model:models[mi],messages:[{role:'user',content}],max_tokens:o.maxTokens||4096};
-   if(think)body.thinking={type:'disabled'};
+   if(think)body.thinking={type:'disabled'};Object.assign(body,extra);
    // Some AI services (Z.ai) answer the browser's CORS pre-check only some of the time. A failed pre-check never sends the
    // request itself, so retrying is safe; once one pre-check passes, the browser caches it and later calls go straight through.
-   let r;for(let n=0;;n++){try{r=await fetch(base+'/chat/completions',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+key},body:JSON.stringify(body),signal:o.signal});break}
+   let r;for(let n=0;;n++){try{r=await fetch(base+'/chat/completions',{method:'POST',headers:{'content-type':'application/json',...(opt.auth?{[opt.auth]:key}:{authorization:'Bearer '+key})},body:JSON.stringify(body),signal:o.signal});break}
     catch(e){if(e?.name==='AbortError'||o.signal?.aborted)throw e;if(n>=30)throw aerr('network');o.onConnect?.(n);await sleep(250+n*100,o.signal)}}
    if(r.ok){const j=await r.json(),c=j.choices?.[0];let text=c?.message?.content;if(Array.isArray(text))text=text.map(p=>p.text||'').join('');
     text=String(text||'').replace(/<\|begin_of_box\|>|<\|end_of_box\|>/g,'').trim();if(!text)throw aerr('empty');o.onText?.({text,delta:text});return{text,truncated:c?.finish_reason==='length'}}
    const msg=await r.text().catch(()=>'');
    if(r.status===400&&think&&/thinking/i.test(msg)){think=false;continue}
+   const bad=Object.keys(extra).find(k=>r.status===400&&msg.includes(k.split('_')[0]));if(bad){delete extra[bad];continue}
    if((r.status===400||r.status===404)&&/model/i.test(msg)&&(models.length>1||!models.includes(body.model))){drop(body.model);continue}
-   const quota=/"1113"|balance|insufficient|recharge|余额|FreeTierOnly|Arrearage|free.?(tier|quota)|exceeded your current quota/i.test(msg);
+   const quota=/"1113"|balance|insufficient|recharge|余额|FreeTierOnly|Arrearage|free.?(tier|quota)|exceeded your current quota|call volume quota|out of credit|insufficient credit/i.test(msg);
    if(quota&&(models.length>1||!models.includes(body.model))){drop(body.model);continue}
    if((r.status===401||r.status===403)&&!quota)throw aerr('bad_key');
    if((r.status===429||r.status>=500)&&!quota&&t<13){
@@ -449,13 +454,13 @@ function oaClient(base,key,models,gap=0){
  call.limits=async()=>({images:true});
  call.check=onConnect=>call('Reply with the single word OK.',{maxTokens:16,onConnect});
  return call}
-const makeClient=c=>c.prov==='gemini'?geminiClient(c.key):PROV[c.prov]?.base?oaClient(PROV[c.prov].base,c.key,PROV[c.prov].models,PROV[c.prov].gap):oaClient(c.base||'',c.key,[c.model||'']);
+const makeClient=c=>c.prov==='gemini'?geminiClient(c.key):PROV[c.prov]?.base?oaClient(PROV[c.prov].base,c.key,PROV[c.prov].models,PROV[c.prov].gap,PROV[c.prov]):oaClient(c.base||'',c.key,[c.model||'']);
 const aiErr=e=>e?.code==='rate_limited'?`${AIN()} is busy or the free limit was reached. Try again in a minute.`:e?.code==='quota'?`Your ${AIN()} account is out of free use. Check it on the service’s website.`:e?.code==='bad_key'?'The AI key was refused. Check it under “AI key”.':e?.code==='bad_model'?'The AI service didn’t recognise the model. Check it under “AI key”.':e?.code==='network'?`Couldn’t reach ${AIN()}. Check your connection.`:e?.code==='not_granted'?`${AIN()} access was not allowed for this page.`:'';
 function setAI(){if(S.ai==='claude')return;const c=getCfg();S.ai=c?c.prov:null;S.sample=c?makeClient(c):null;S.conc=c?PROV[c.prov]?.conc||1:2}
 function refreshAI(){$('keyBtn').hidden=S.ai==='claude';$('keyBtn').textContent=S.ai?'AI key ✓':'Add AI key';if(S.mode==='exam')renderExam();else renderSlide()}
 let pendingFile=null;
 function showProv(){const v=$('provSel').value,P=PROV[v];$('provHelp').innerHTML=P.help;$('provFine').textContent=P.fine;$('provOther').hidden=v!=='other';$('keyMsg').textContent='';$('keyMsg').className='msg'}
-function openKey(){const c=getCfg();$('provSel').value=c?.prov||'zai';$('keyIn').value=c?.key||'';$('baseIn').value=c?.base||'';$('modelIn').value=c?.model||'';showProv();$('keyDel').hidden=!c;$('keyDlg').showModal()}
+function openKey(){const c=getCfg();$('provSel').value=c?.prov||'hku';$('keyIn').value=c?.key||'';$('baseIn').value=c?.base||'';$('modelIn').value=c?.model||'';showProv();$('keyDel').hidden=!c;$('keyDlg').showModal()}
 $('provSel').addEventListener('change',showProv);
 $('keyBtn').addEventListener('click',openKey);
 $('keyDel').addEventListener('click',()=>{try{localStorage.removeItem(AIK);localStorage.removeItem(GKEY)}catch{}S.ai=null;setAI();refreshAI();$('keyDlg').close()});
