@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slide Rescue</title>
+<meta name="claude:search" content="A study tool that turns lecture slides into self-study slides. Upload a PDF of slides and each slide is rewritten with a clear title, the point it makes, a step-by-step walkthrough of its diagram, key points, terms and a check-yourself question, shown beside the original. An exam practice mode writes past-paper-style questions with mark schemes and marks written answers. Comes with a worked example deck on protein translation. Like annotated lecture notes or a study guide generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--fd:"Fraunces",Georgia,serif;--fb:"Lora",Georgia,serif;--fdw:700;
+--bg:light-dark(#fbf1ea,#170f20);--panel:light-dark(#fffaf6,#22172e);--tint:light-dark(#f6e6dc,#1c1327);
+--ink:light-dark(#2a1830,#f8eef4);--soft:light-dark(#6e5a70,#b9a6bd);--line:light-dark(#efd9cc,#3a2a47);
+--band:light-dark(#5a2a7f,#0f0916);--band-ink:light-dark(#fff3ea,#ffd2b4);--band-2:light-dark(rgb(255 248 236/.14),rgb(255 255 255/.08));--band-3:light-dark(rgb(255 248 236/.32),rgb(255 255 255/.2));
+--acc:light-dark(#6b2f96,#ffb38a);--acc-h:light-dark(#542277,#ffc6a6);--on-acc:light-dark(#fff3ea,#24132d);--acc-bg:light-dark(#efe0f5,#3d2340);--acc-ink:light-dark(#5d2885,#ffc09c);
+--good:light-dark(#1d7a4c,#6fd8a6);--good-bg:light-dark(#e2f1e5,#0f3229);--warn:light-dark(#a86a00,#f2c45a);--warn-bg:light-dark(#fbefd2,#33290c);
+--shc:light-dark(rgb(90 50 20/.07),rgb(0 0 0/.35));--shc2:light-dark(rgb(90 50 20/.16),rgb(0 0 0/.55));--sh:0 1px 2px var(--shc);--sh2:0 1px 3px var(--shc),0 14px 30px -14px var(--shc2);
+--r:14px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--fb);overflow-x:clip;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{font-family:var(--fd);font-weight:var(--fdw);line-height:1.08;margin:0;letter-spacing:-.015em}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+img{max-width:100%;display:block}
+a{color:var(--acc-ink);text-underline-offset:3px}
+
+/* buttons */
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--sh);transition:background .15s,border-color .15s,transform .1s,box-shadow .15s;white-space:nowrap}
+.btn:hover{border-color:var(--soft)}
+.btn:active{transform:translateY(1px);box-shadow:none}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:700;box-shadow:0 1px 0 rgb(255 255 255/.25) inset,0 6px 14px -6px light-dark(rgb(90 42 127/.5),rgb(0 0 0/.5))}
+.btn.pri:hover{background:var(--acc-h);border-color:var(--acc-h)}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
+
+/* header */
+header{background:var(--band);color:var(--band-ink);padding:12px max(2vw,16px);display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;border-bottom:1px solid light-dark(transparent,#2e2040)}
+header h1{font-size:22px;letter-spacing:-.02em;display:flex;align-items:center;gap:6px;white-space:nowrap}
+header h1 b{background:var(--band-ink);color:var(--band);padding:2px 9px 3px;border-radius:8px;font-weight:inherit}
+header .deck{flex:1 1 220px;display:flex;align-items:center;gap:10px}
+header select{min-height:44px;max-width:100%;border-radius:999px;border:1.5px solid var(--band-3);background:var(--band-2);color:var(--band-ink);padding:0 14px;font-size:15px;font-weight:600}
+header select option{color:#2a1830;background:#fff}
+header .tools{display:flex;flex-wrap:wrap;gap:8px}
+header .btn{background:var(--band-2);border-color:var(--band-3);color:var(--band-ink);box-shadow:none}
+header .btn:hover{background:var(--band-3);border-color:var(--band-ink)}
+header .btn.pri{background:var(--band-ink);border-color:var(--band-ink);color:var(--band);box-shadow:0 6px 16px -8px rgb(0 0 0/.5)}
+header .btn.pri:hover{background:light-dark(#fff,#e4eaf7)}
+claude-share{--claude-height:44px;--claude-radius:999px;--claude-font-family:var(--fb)}
+
+/* segmented controls */
+.seg{display:flex;border:1.5px solid var(--line);border-radius:999px;padding:3px;gap:2px;background:var(--tint)}
+.seg button{flex:1;min-height:38px;border:0;border-radius:999px;background:none;font-size:14px;font-weight:600;color:var(--soft);padding:0 12px;transition:background .15s,color .15s}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:var(--sh2)}
+header .mode{flex:none;border-color:var(--band-3);background:var(--band-2)}
+header .mode button{flex:none;color:var(--band-ink);opacity:.85;white-space:nowrap;padding:0 16px}
+header .mode button:hover{color:var(--band-ink);opacity:1}
+header .mode button[aria-pressed=true]{background:var(--band-ink);color:var(--band);opacity:1;box-shadow:none}
+
+/* status */
+#status{display:none;background:var(--acc-bg);border-bottom:1px solid var(--line);padding:10px max(2vw,16px);gap:14px;align-items:center;flex-wrap:wrap}
+#status.on{display:flex}
+#status .bar{flex:1 1 200px;height:8px;border-radius:99px;background:light-dark(rgb(0 0 0/.08),rgb(255 255 255/.12));overflow:hidden}
+#status .bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width .3s}
+#status p{margin:0;font-weight:600}
+
+main{flex:1;display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);min-height:0}
+body.nodeck main{grid-template-columns:minmax(0,1fr)}
+body.nodeck #rail,body.nodeck header .deck{display:none}
+
+/* welcome */
+.hello{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,64px);align-items:center;min-height:min(100%,640px)}
+.hello h2{font-size:clamp(34px,4.6vw,56px);margin-bottom:18px;line-height:1.04}
+.hello h2 em{font-style:normal;color:var(--acc-ink)}
+.hello .lead{font-size:19px;margin:0 0 26px;max-width:46ch;color:var(--soft)}
+.hello .cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:30px}
+.hello .cta .btn{min-height:56px;font-size:18px;padding:0 30px}
+.hello ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.hello li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px 12px 12px}
+.hello li b{width:40px;height:40px;border-radius:12px;background:var(--acc-bg);color:var(--acc-ink);display:grid;place-items:center;font:var(--fdw) 17px var(--fd)}
+.hello .fine{font-size:14px;color:var(--soft);margin:20px 0 0;max-width:54ch}
+.ba{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1.25fr);align-items:center;gap:6px}
+.ba .bad,.ba .good{border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:var(--sh2);border:1px solid var(--line);padding:14px;aspect-ratio:4/3.4;display:grid;align-content:start;gap:10px}
+.ba .bad{transform:rotate(-2deg)}
+.ba .good{transform:rotate(1deg)}
+.ba .bad .ttl{height:12px;width:70%;background:var(--line);border-radius:3px;justify-self:center}
+.ba .bad .pic,.ba .good .mini{border-radius:10px;background:repeating-linear-gradient(135deg,light-dark(#efe4d2,#1a2b55) 0 10px,light-dark(#e5d7c0,#203466) 10px 20px)}
+.ba .bad .pic{height:72%;min-height:110px;display:grid;place-items:center;font:700 13px var(--fb);color:var(--soft)}
+.ba .arr{font:800 32px var(--fd);color:var(--acc-ink);text-align:center}
+.ba .good h4{font-size:15px;line-height:1.15}
+.ba .good .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ba .good .mini{height:54px}
+.ba .good .step{display:grid;grid-template-columns:18px 1fr;gap:6px;align-items:center;font-size:11px}
+.ba .good .step i{width:18px;height:18px;border-radius:50%;background:var(--acc);color:var(--on-acc);font:700 10px/18px var(--fb);text-align:center;font-style:normal}
+.ba .good .ln{height:7px;border-radius:4px;background:var(--line)}
+.ba .good .q{border-radius:10px;padding:8px;font-size:11px;font-weight:700;background:var(--acc-bg);color:var(--acc-ink)}
+.ba .lab{font-size:13px;color:var(--soft);text-align:center;margin-top:12px;font-weight:600}
+@media(max-width:860px){.hello{grid-template-columns:minmax(0,1fr)}.ba{order:-1}}
+
+/* rail */
+#rail{border-right:1px solid var(--line);background:var(--panel);overflow-y:auto;display:flex;flex-direction:column}
+.filters{position:sticky;top:0;background:var(--panel);padding:12px;border-bottom:1px solid var(--line);display:grid;gap:8px;z-index:1}
+.filters input,.ask input,#keyDlg input{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--tint);padding:0 14px;font-size:16px;width:100%;transition:border-color .15s,background .15s}
+.filters input:focus,.ask input:focus,#keyDlg input:focus,.q textarea:focus{border-color:var(--acc);background:var(--panel);outline:none}
+#list{list-style:none;margin:0;padding:8px;display:grid;gap:2px}
+#list button{width:100%;display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center;text-align:left;border:0;background:none;padding:7px;border-radius:12px;min-height:44px;transition:background .12s}
+#list button:hover{background:var(--tint)}
+#list button[aria-current=true]{background:var(--acc-bg)}
+#list button[aria-current=true] .t{font-weight:700}
+#list img{width:76px;aspect-ratio:4/3;object-fit:cover;border-radius:7px;border:1px solid var(--line);background:#fff}
+#list .t{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#list .n{font-size:13px;color:var(--soft);display:flex;gap:6px;align-items:center;font-weight:600}
+#list .n .dot{width:8px;height:8px;border-radius:50%;background:var(--acc)}
+#list .wait{opacity:.55}
+
+/* slide */
+#view{overflow-y:auto;padding:clamp(16px,3vw,40px)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top .pos{color:var(--soft);font-weight:600;font-size:15px}
+.nav{display:flex;gap:8px}
+.slide{max-width:1240px}
+.slide h2{font-size:clamp(28px,3.4vw,46px);margin-bottom:12px}
+.gist{font-size:clamp(18px,1.6vw,21px);line-height:1.45;margin:0 0 26px;max-width:62ch;font-weight:500;color:var(--soft)}
+.gist mark{background:none;color:var(--acc-ink)}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,2vw,24px);box-shadow:var(--sh2)}
+.card+.card{margin-top:16px}
+.card h3{font-size:18px;margin-bottom:12px}
+.orig{padding:10px}
+.orig button{border:0;padding:0;background:#fff;border-radius:12px;overflow:hidden;width:100%;cursor:zoom-in}
+.orig .cap{font-size:13px;color:var(--soft);margin:10px 6px 2px}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px}
+ol.steps li::before{content:counter(s);width:30px;height:30px;border-radius:10px;background:var(--acc);color:var(--on-acc);font:var(--fdw) 15px/30px var(--fd);text-align:center}
+.explain{background:var(--tint)}
+.explain p{margin:0;font-size:17px}
+ul.pts{margin:0;padding-left:20px;display:grid;gap:8px}
+ul.pts li::marker{color:var(--acc-ink)}
+dl{margin:0;display:grid;gap:12px}
+dt{font-weight:700}
+dd{margin:0;color:var(--soft)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--fd);background:var(--tint)}
+.check{border:2px solid var(--acc)}
+.check .q{font-weight:700;margin:0 0 14px;font-size:17px}
+.check .a{margin:12px 0 0;padding:14px;border-radius:12px;background:var(--acc-bg)}
+.ask form{display:flex;gap:8px;flex-wrap:wrap}
+.ask input{flex:1 1 200px;width:auto}
+.ask .ans{margin-top:12px;white-space:pre-wrap}
+.muted{color:var(--soft)}
+.small{font-size:13px}
+.empty{display:grid;place-items:center;min-height:50vh;text-align:center;gap:12px}
+.links a{word-break:break-all}
+
+#lb{position:fixed;inset:0;background:rgb(10 8 6/.88);display:none;place-items:center;padding:16px;z-index:10;cursor:zoom-out}
+#lb.on{display:grid}
+#lb img{max-height:94vh;width:auto;border-radius:10px;background:#fff}
+#drop{position:fixed;inset:0;background:light-dark(rgb(107 47 150/.12),rgb(255 255 255/.1));border:4px dashed var(--acc);display:none;place-items:center;font:var(--fdw) 28px var(--fd);z-index:9;pointer-events:none}
+#drop.on{display:grid}
+
+/* exam */
+body.exam #rail,body.exam #view{display:none}
+body:not(.exam) #exam{display:none}
+#exam{grid-column:1/-1;overflow-y:auto;padding:clamp(16px,3vw,40px)}
+.ex{max-width:920px;margin:0 auto;display:grid;gap:16px}
+.exhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.exhead h2{font-size:clamp(28px,3.4vw,42px);margin-bottom:6px}
+.exhead p{margin:0;max-width:60ch}
+.score{display:grid;justify-items:end;text-align:right}
+.score b{font:var(--fdw) 46px/1 var(--fd);color:var(--acc-ink)}
+.prow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.prow select,.gen select,.gen input[type=number]{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--tint);padding:0 12px;font-size:16px;max-width:100%}
+.gen summary{cursor:pointer;font:var(--fdw) 18px var(--fd);min-height:32px}
+.gen form{display:grid;gap:14px;margin-top:14px}
+.gen .grid{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end}
+.gen label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.gen .ck{display:flex;flex-wrap:wrap;gap:8px}
+.gen .ck label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:999px;font-size:15px;background:var(--panel)}
+.gen .ck label:has(input:checked){border-color:var(--acc);background:var(--acc-bg)}
+.gen input[type=checkbox],.gen input[type=radio]{accent-color:var(--acc)}
+.gen input[type=number]{width:90px}
+.q .qh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.qn{font:var(--fdw) 22px var(--fd);color:var(--acc-ink);margin-right:4px}
+.pill{font-size:13px;font-weight:600;padding:3px 11px;border-radius:99px;background:var(--tint);border:1px solid var(--line)}
+.src{margin-left:auto;border:0;background:none;color:var(--acc-ink);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.stem{font-size:17px;font-weight:500;margin:0 0 14px;white-space:pre-wrap}
+.opts{display:grid;gap:8px;margin-bottom:12px}
+.opt{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:center;padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;min-height:48px;transition:border-color .15s,background .15s}
+.opt:hover{border-color:var(--soft)}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt .L{width:30px;height:30px;border-radius:10px;border:1.5px solid var(--line);background:var(--tint);display:grid;place-items:center;font:700 14px var(--fb)}
+.opt:has(input:checked){border-color:var(--acc);background:var(--acc-bg)}
+.opt:has(input:checked) .L{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.opt:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
+.opt.ok,.opt.ok:has(input:checked){border-color:var(--good);background:var(--good-bg)}.opt.ok .L,.opt.ok:has(input:checked) .L{background:var(--good);border-color:var(--good);color:light-dark(#fff,#0a1530)}
+.q textarea{width:100%;border-radius:14px;border:1.5px solid var(--line);background:var(--tint);padding:12px 14px;font:16px/1.5 var(--fb);resize:vertical;margin-bottom:10px}
+.q .row{display:flex;gap:8px;flex-wrap:wrap}
+.fb{margin-top:12px;padding:12px 16px;border-radius:12px;border-left:4px solid var(--acc);background:var(--acc-bg)}
+.fb.ok{border-color:var(--good);background:var(--good-bg)}
+.fb.mid{border-color:var(--warn);background:var(--warn-bg)}
+.fb ul{margin:8px 0 0;padding-left:20px}
+.scheme{margin-top:12px;padding:16px;border-radius:14px;background:var(--tint)}
+.scheme h4{margin:0 0 6px;font-size:15px}
+.scheme ul{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:6px}
+.scheme li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.scheme li b{color:var(--acc-ink)}
+.scheme p{margin:0;white-space:pre-wrap}
+.sec{font-size:20px;margin:16px 0 0;padding-top:16px;border-top:2px solid var(--ink)}
+
+/* key dialog */
+#keyDlg{border:1px solid var(--line);border-radius:22px;background:var(--panel);color:var(--ink);padding:26px;max-width:min(560px,94vw);width:100%;box-shadow:0 30px 60px -20px rgb(0 0 0/.45)}
+#keyDlg::backdrop{background:rgb(20 12 8/.55)}
+#keyDlg h2{font-size:26px;margin:0 0 10px}
+#keyDlg ol{padding-left:20px;margin:0 0 14px}
+#keyDlg li{margin-bottom:6px}
+#keyDlg input{font-family:ui-monospace,monospace}
+#keyDlg .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#keyDlg .msg{min-height:1.4em;margin:8px 0 0;font-size:15px}
+#keyDlg .msg.bad{color:var(--acc-ink);font-weight:600}
+#keyDlg .fine{font-size:14px;color:var(--soft);margin:14px 0 0}
+#keyDlg a{color:var(--acc-ink);font-weight:700}
+
+@media(max-width:760px){header .mode{order:3;flex:1 1 100%}header .mode button{flex:1}.score{justify-items:start;text-align:left}}
+@media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+ main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ #rail{border-right:0;border-bottom:1px solid var(--line);max-height:none;overflow:visible}
+ .filters{position:static;grid-template-columns:minmax(0,1fr) auto}
+ #list{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:4px}
+ #list li{flex:none;scroll-snap-align:start}
+ #list button{grid-template-columns:64px;width:auto}
+ #list img{width:64px}
+ #list .t{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.ba .bad,.ba .good{transform:none}}
+</style>
+</head>
+<body>
+<header>
+ <h1>Slide <b>Rescue</b></h1>
+ <div class="seg mode" role="group" aria-label="Mode"><button id="mSlides" aria-pressed="true">Slides</button><button id="mExam" aria-pressed="false">Exam practice</button></div>
+ <div class="deck"><label for="deckSel" class="small" style="opacity:.8">Deck</label><select id="deckSel"></select></div>
+ <div class="tools">
+  <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+  <button class="btn pri" id="upBtn">Rescue a PDF</button>
+  <button class="btn" id="expBtn">Export study guide</button>
+  <button class="btn" id="delBtn" hidden>Remove deck</button>
+  <button class="btn" id="keyBtn" hidden>AI key</button>
+  <claude-share></claude-share>
+ </div>
+</header>
+<dialog id="keyDlg" aria-labelledby="keyH"><form method="dialog" id="keyF">
+ <h2 id="keyH">Connect a free AI key</h2>
+ <p>Slide Rescue needs an AI model to read the slides and explain them. Google gives out Gemini keys for free.</p>
+ <ol><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in with any Google account.</li>
+ <li>Click <b>Create API key</b> and copy it.</li><li>Paste it here.</li></ol>
+ <label for="keyIn" class="small">Gemini API key</label>
+ <input id="keyIn" autocomplete="off" spellcheck="false" placeholder="AIza…">
+ <p class="msg" id="keyMsg" role="status"></p>
+ <div class="row"><button class="btn pri" id="keySave" value="save">Save key</button><button class="btn" id="keyDel" value="del" type="button">Remove key</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+ <p class="fine">The key is saved only in this browser and is sent only to Google. Slides you rescue are sent to Google’s Gemini API. On the free tier Google may use what you send to improve its products, so don’t upload anything confidential. The free tier also has a per-minute limit, so big decks pause now and then.</p>
+</form></dialog>
+<div id="status" role="status"><p id="stText">Working…</p><div class="bar"><i id="stBar"></i></div><button class="btn" id="stopBtn">Stop</button></div>
+<main>
+ <nav id="rail" aria-label="Slides">
+  <div class="filters">
+   <input id="search" type="search" placeholder="Search slides and terms" aria-label="Search slides">
+   <div class="seg" role="group" aria-label="Filter"><button id="fAll" aria-pressed="true">All</button><button id="fImg" aria-pressed="false">Diagrams only</button></div>
+  </div>
+  <ul id="list"></ul>
+ </nav>
+ <section id="view" aria-live="polite"><div class="empty"><p class="muted">Loading the example deck…</p></div></section>
+ <section id="exam" aria-live="polite"></section>
+</main>
+<div id="lb" role="dialog" aria-label="Original slide, enlarged"><img alt=""></div>
+<div id="drop">Drop a PDF to rescue it</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KIND={image:'Diagram explained',mixed:'Diagram + text',text:'Text slide',title:'Title slide',link:'Video link',blank:'Blank'};
+const S={mode:'slides',papers:[],paper:null,ans:{},decks:[],deck:null,n:1,filter:'all',q:'',job:null,urls:new Map()};
+
+/* ---------- local library (IndexedDB, best effort) ---------- */
+const idb=(()=>{let p;const open=()=>p??=new Promise((res,rej)=>{try{const r=indexedDB.open('slide-rescue',2);r.onupgradeneeded=()=>{const db=r.result;for(const n of['decks','papers'])if(!db.objectStoreNames.contains(n))db.createObjectStore(n,{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+ const tx=async(store,mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction(store,mode),st=t.objectStore(store),r=fn(st);t.oncomplete=()=>res(r?.result);t.onerror=()=>rej(t.error)})};
+ const api=n=>({all:()=>tx(n,'readonly',s=>s.getAll()).catch(()=>[]),put:d=>tx(n,'readwrite',s=>s.put(d)).catch(()=>{}),del:id=>tx(n,'readwrite',s=>s.delete(id)).catch(()=>{})});
+ return{...api('decks'),papers:api('papers')}})();
+const saveDeck=d=>{if(d.id!=='example')idb.put({id:d.id,title:d.title,created:d.created,slides:d.slides.map(({_img,...r})=>r),blobs:d.slides.map(s=>s._img||null)})};
+
+const imgURL=s=>{if(s.img)return s.img;if(!s._img)return'';if(!S.urls.has(s._img))S.urls.set(s._img,URL.createObjectURL(s._img));return S.urls.get(s._img)};
+const slide=()=>S.deck?.slides[S.n-1];
+
+/* ---------- rendering ---------- */
+function visible(){const q=S.q.toLowerCase();return S.deck.slides.filter(s=>(S.filter==='all'||s.pending||(s.figure&&s.figure.length))&&(!q||JSON.stringify([s.title,s.gist,s.explain,s.points,s.terms,s.figure]).toLowerCase().includes(q)))}
+function renderList(){if(!S.deck){$('list').innerHTML='';return}
+ const v=visible();
+ $('list').innerHTML=v.length?v.map(s=>`<li><button data-n="${s.n}" aria-current="${s.n===S.n}" class="${s.pending?'wait':''}"><img src="${esc(imgURL(s))}" alt="" loading="lazy"><span><span class="n">${s.n}${s.figure?.length?'<span class="dot" title="Has a figure walkthrough"></span>':''}</span><span class="t">${esc(s.pending?'Waiting…':s.title)}</span></span></button></li>`).join(''):'<li class="muted small" style="padding:12px">No slides match.</li>';
+}
+function renderSlide(){if(!S.deck)return welcome();
+ const s=slide(),N=S.deck.slides.length;
+ if(!s){$('view').innerHTML='<div class="empty"><p class="muted">No slides.</p></div>';return}
+ const img=imgURL(s);
+ const orig=`<div class="card orig"><button id="zoom" aria-label="Enlarge original slide">${img?`<img src="${esc(img)}" alt="Original slide ${s.n}">`:''}</button><p class="cap">Original slide ${s.n}. Tap to enlarge.</p></div>`;
+ let body;
+ if(s.pending){body=`<h2>Slide ${s.n}</h2><p class="gist muted">${s.error?esc(s.error):(S.sample?`Not rescued yet. It will appear here when ${AIN()} has finished with it.`:'Not explained yet. Add an AI key to explain this slide.')}</p><div class="cols"><div>${orig}</div><div>${S.deck.id!=='example'&&S.sample&&(s.error||!S.job)?`<button class="btn pri" id="redo">${s.error?'Try this slide again':'Explain this slide'}</button>`:''}${!S.sample?'<button class="btn pri" data-key>Add a free AI key</button>':''}</div></div>`}
+ else{
+  const fig=s.figure?.length?`<div class="card"><h3>Reading the figure</h3><ol class="steps">${s.figure.map(f=>`<li><span>${esc(f)}</span></li>`).join('')}</ol></div>`:'';
+  const exp=s.explain?`<div class="card explain"><h3>What the lecturer is explaining</h3><p>${esc(s.explain)}</p></div>`:'';
+  const tab=s.table?.length>1?`<div class="card"><div class="scroll"><table><thead><tr>${s.table[0].map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${s.table.slice(1).map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`:'';
+  const pts=s.points?.length?`<div class="card"><h3>Remember</h3><ul class="pts">${s.points.map(p=>`<li>${esc(p)}</li>`).join('')}</ul></div>`:'';
+  const terms=s.terms?.length?`<div class="card"><h3>Terms</h3><dl>${s.terms.map(([t,d])=>`<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl></div>`:'';
+  const links=(s.links||[]).filter(u=>/^https:\/\//.test(u));
+  const lk=links.length?`<div class="card links"><h3>Linked video</h3>${links.map(u=>`<p style="margin:0"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></p>`).join('')}</div>`:'';
+  const chk=s.check?`<div class="card check"><h3>Check yourself</h3><p class="q">${esc(s.check.q)}</p><button class="btn" id="reveal" aria-expanded="false">Show answer</button><p class="a" id="ans" hidden>${esc(s.check.a)}</p></div>`:'';
+  const ask=S.sample?`<div class="card ask"><h3>Still stuck on this slide?</h3><form id="askF"><input id="askQ" placeholder="Ask anything about slide ${s.n}" aria-label="Question about this slide"><button class="btn pri" id="askB">Ask</button></form><div class="ans" id="askA"></div></div>`:'';
+  const redo=S.deck.id!=='example'&&S.sample?`<p class="small"><button class="btn" id="redo">Redo this slide</button></p>`:'';
+  body=`<h2>${esc(s.title)}</h2><p class="gist">${esc(s.gist)}</p><div class="cols"><div>${orig}${fig}${tab}</div><div>${exp}${pts}${terms}${lk}${chk}${ask}${redo}</div></div>`;
+ }
+ $('view').innerHTML=`<div class="slide"><div class="top"><span class="pos">Slide ${s.n} of ${N}${s.kind&&!s.pending?` · ${esc(KIND[s.kind]||'')}`:''}</span><div class="nav"><button class="btn" id="prev" ${S.n<=1?'disabled':''}>Previous</button><button class="btn" id="next" ${S.n>=N?'disabled':''}>Next</button></div></div>${body}</div>`;
+ $('view').scrollTop=0;
+ const a=$('ans');$('reveal')?.addEventListener('click',e=>{a.hidden=!a.hidden;e.target.textContent=a.hidden?'Show answer':'Hide answer';e.target.setAttribute('aria-expanded',!a.hidden)});
+ $('zoom')?.addEventListener('click',()=>{$('lb').querySelector('img').src=img;$('lb').classList.add('on')});
+ $('prev')?.addEventListener('click',()=>go(S.n-1));$('next')?.addEventListener('click',()=>go(S.n+1));
+ $('askF')?.addEventListener('submit',askSlide);
+ $('redo')?.addEventListener('click',()=>rescueOne(S.deck,s.n-1,true));
+ if(S.restoreQ){$('askQ')&&($('askQ').value=S.restoreQ);S.restoreQ=null}
+}
+function welcome(){
+ $('view').innerHTML=`<div class="hello"><div>
+ <h2>Turn slides that are just a picture into slides you can <em>learn from</em></h2>
+ <p class="lead">Drop in a lecture PDF. Every slide gets a clear title, a step-by-step walkthrough of its diagram and the explanation the lecturer gave in class. Then practise with exam questions that get marked for you.</p>
+ <div class="cta"><button class="btn pri" data-up>Choose a lecture PDF</button><span class="muted small">or drag it anywhere onto this page</span></div>
+ <ol><li><b>1</b><span>Upload your slides as a PDF (export them from PowerPoint or Keynote if needed).</span></li>
+ <li><b>2</b><span>${S.ai==='claude'?'Claude':'AI'} explains each slide: what the figure shows, what to remember, key terms and a check-yourself question.</span></li>
+ <li><b>3</b><span>Open Exam practice to get past-paper-style questions with mark schemes. Upload a real past paper to copy its format.</span></li></ol>
+ <p class="fine">${S.ai==='claude'?'Your decks are saved only in this browser. Each slide image is sent to Claude to be explained, using your own Claude account. A deck of about 80 slides takes a few minutes.':'Your decks are saved only in this browser. The first time, you’ll paste a free Gemini key from Google, which takes about two minutes. Each slide image is then sent to Gemini to be explained.'}</p>
+ </div>
+ <div aria-hidden="true"><div class="ba">
+  <div><div class="bad"><div class="ttl"></div><div class="pic">just a diagram</div></div><p class="lab">The slide you got</p></div>
+  <div class="arr">→</div>
+  <div><div class="good"><h4>Wobble: loose pairing at the 3rd codon base</h4><div class="row2"><div class="mini"></div><div style="display:grid;gap:5px"><div class="ln"></div><div class="ln"></div><div class="ln" style="width:70%"></div></div></div>
+  <div class="step"><i>1</i><div class="ln"></div></div><div class="step"><i>2</i><div class="ln" style="width:80%"></div></div><div class="step"><i>3</i><div class="ln" style="width:60%"></div></div>
+  <div class="q">Check yourself: which codons can this tRNA read?</div></div><p class="lab">The slide you can learn from</p></div>
+ </div></div></div>`;
+}
+function go(n,push=true){if(!S.deck)return;if(S.mode==='exam')setMode('slides',false);S.n=Math.max(1,Math.min(S.deck.slides.length,n));if(push)history.replaceState(null,'','#s'+S.n);renderSlide();renderList();document.querySelector('#list [aria-current=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})}
+function renderDecks(){document.body.classList.toggle('nodeck',!S.decks.length);$('expBtn').hidden=!S.downloads||!S.deck;$('deckSel').innerHTML=S.decks.map(d=>`<option value="${esc(d.id)}" ${d===S.deck?'selected':''}>${esc(d.title)}${d.id==='example'?' (example)':''}</option>`).join('');$('delBtn').hidden=!S.deck||S.deck.id==='example'}
+function openDeck(d,n=1){S.deck=d||null;renderDecks();if(!d){S.mode==='exam'?renderExam():welcome();return}if(S.mode==='exam'){S.n=n;renderExam()}else go(n)}
+
+/* ---------- AI provider: Claude when the page runs in Claude, otherwise a Gemini key ---------- */
+const AIN=()=>S.ai==='gemini'?'Gemini':'Claude';
+const GKEY='sr-gemini-key';
+const getKey=()=>{try{return localStorage.getItem(GKEY)||''}catch{return''}};
+const sleep=(ms,sig)=>new Promise((res,rej)=>{if(sig?.aborted)return rej(new DOMException('','AbortError'));const t=setTimeout(res,ms);sig?.addEventListener('abort',()=>{clearTimeout(t);rej(new DOMException('','AbortError'))},{once:true})});
+const blob64=b=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=j;f.readAsDataURL(b)});
+function geminiClient(key){
+ const G='https://generativelanguage.googleapis.com/v1beta/';let model=null;
+ const err=(code,m)=>Object.assign(new Error(m||code),{code});
+ const pick=async()=>{
+  if(model)return model;
+  const r=await fetch(G+'models?pageSize=1000',{headers:{'x-goog-api-key':key}});
+  if(r.status===400||r.status===401||r.status===403)throw err('bad_key');
+  if(!r.ok)throw err('error');
+  const ns=((await r.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''));
+  if(ns.includes('gemini-flash-latest'))model='gemini-flash-latest';
+  else{const c=ns.map(n=>{const m=n.match(/^gemini-(\d+(?:\.\d+)?)-flash$/);return m?[+m[1],n]:null}).filter(Boolean).sort((a,b)=>b[0]-a[0]);model=c[0]?.[1]||ns.find(n=>/flash/.test(n)&&!/lite|tts|image|live|audio/.test(n))||'gemini-2.5-flash'}
+  return model};
+ const call=async(input,o={})=>{
+  const m=await pick();
+  const parts=[{text:typeof input==='string'?input:input.map(x=>x.content).join('\n\n')}];
+  for(const b of o.images||[])parts.push({inline_data:{mime_type:b.type||'image/jpeg',data:await blob64(b)}});
+  const body=JSON.stringify({contents:[{role:'user',parts}],generationConfig:o.json?{responseMimeType:'application/json'}:{}});
+  for(let t=0;;t++){
+   const r=await fetch(G+'models/'+m+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body,signal:o.signal});
+   if(r.ok){const j=await r.json(),c=j.candidates?.[0];const text=(c?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+    if(!text)throw err('empty');o.onText?.({text,delta:text});return{text,truncated:c?.finishReason==='MAX_TOKENS'}}
+   if((r.status===429||r.status>=500)&&t<4){
+    let w=20000*(t+1);try{const d=((await r.json()).error?.details||[]).find(x=>x.retryDelay)?.retryDelay;if(d)w=parseFloat(d)*1000+1500}catch{}
+    if(w>90000)throw err('rate_limited');
+    if(S.job)status(`Gemini’s free limit was reached. Waiting ${Math.ceil(w/1000)} seconds, then carrying on…`);
+    await sleep(w,o.signal);continue}
+   throw err(r.status===429?'rate_limited':r.status===400||r.status===401||r.status===403?'bad_key':'error')}};
+ const parse=t=>{try{return JSON.parse(t)}catch{}const a=t.search(/[{[]/),b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));if(a>=0&&b>a)return JSON.parse(t.slice(a,b+1));throw err('bad_json')};
+ call.json=async(input,o={})=>parse((await call(input,{...o,json:true})).text);
+ call.limits=async()=>({images:true});call.check=pick;
+ return call}
+const aiErr=e=>e?.code==='rate_limited'?`${AIN()} is busy or the free limit was reached. Try again in a minute.`:e?.code==='bad_key'?'The Gemini key was refused. Check it under “AI key”.':e?.code==='not_granted'?`${AIN()} access was not allowed for this page.`:'';
+function setGemini(){const k=getKey();if(S.ai==='claude')return;S.ai=k?'gemini':null;S.sample=k?geminiClient(k):null}
+function refreshAI(){$('keyBtn').hidden=S.ai==='claude';$('keyBtn').textContent=S.ai==='gemini'?'AI key ✓':'Add AI key';if(S.mode==='exam')renderExam();else renderSlide()}
+let pendingFile=null;
+function openKey(){$('keyIn').value=getKey();$('keyMsg').textContent='';$('keyMsg').className='msg';$('keyDel').hidden=!getKey();$('keyDlg').showModal()}
+$('keyBtn').addEventListener('click',openKey);
+$('keyDel').addEventListener('click',()=>{try{localStorage.removeItem(GKEY)}catch{}setGemini();refreshAI();$('keyDlg').close()});
+$('keyF').addEventListener('submit',async e=>{
+ if(e.submitter?.value!=='save'){pendingFile=null;return}
+ e.preventDefault();const k=$('keyIn').value.trim();const m=$('keyMsg');
+ if(!k){m.textContent='Paste your key first.';m.className='msg bad';return}
+ $('keySave').disabled=true;m.className='msg';m.textContent='Checking the key…';
+ try{await geminiClient(k).check()}catch(x){m.className='msg bad';m.textContent=x?.code==='bad_key'?'Google refused that key. Copy it again from AI Studio.':'Could not reach Google. Check your connection and try again.';$('keySave').disabled=false;return}
+ $('keySave').disabled=false;try{localStorage.setItem(GKEY,k)}catch{}
+ setGemini();refreshAI();$('keyDlg').close();
+ if(pendingFile){const f=pendingFile;pendingFile=null;handleFile(f)}
+ else if(S.deck&&S.deck.slides.some(s=>s.pending)&&!S.job)rescueRest(S.deck)});
+
+/* ---------- Claude ---------- */
+const PROMPT=(deck,i,text)=>{const s=deck.slides,prev=s.slice(Math.max(0,i-3),i).filter(x=>!x.pending).map(x=>`Slide ${x.n}: ${x.title}: ${x.gist}`).join('\n');
+return `You are helping a university student who missed the lecture. They only have the slides, and many slides are just an image the lecturer talked over. Rewrite ONE slide (image attached) into a self-study slide that teaches what the lecturer would have said.
+
+Deck: ${deck.title}
+This is slide ${i+1} of ${s.length}.
+Earlier slides, for context:
+${prev||'(none)'}
+
+Text extracted from this slide (may be empty or jumbled):
+"""${(text||'').slice(0,3000)}"""
+
+Return only JSON with exactly these keys:
+- "title": a clear title that states the point, under 80 characters.
+- "kind": one of "image" (mainly a figure or diagram), "mixed", "text", "title", "link" (just a video or URL), "blank".
+- "gist": 1 or 2 sentences giving the takeaway.
+- "explain": 60 to 170 words in plain language: what the lecturer is explaining here, filling in steps or reasons the slide implies but does not say. If the slide has a typo or factual error, point it out and give the correction.
+- "figure": an array of short strings walking through the figure in reading order: name each visual element (by colour, position or label) and say what it shows. Use [] if there is no meaningful figure.
+- "points": 2 to 6 short facts worth remembering ([] for title or blank slides).
+- "table": optional; only when a comparison really helps, an array of rows with the header row first. Otherwise [].
+- "terms": array of [term, short definition] pairs for jargon on this slide ([] if none).
+- "check": {"q": a question that tests understanding, "a": its answer}, or null for title, link or blank slides.
+- "links": any URLs printed on the slide.
+Be accurate. Do not invent content unrelated to the slide.`};
+const clean=(o,n)=>{const A=x=>Array.isArray(x)?x:[];const str=x=>typeof x==='string'?x:'';
+ return{n,title:str(o.title)||`Slide ${n}`,kind:KIND[o.kind]?o.kind:'mixed',gist:str(o.gist),explain:str(o.explain),figure:A(o.figure).map(String),points:A(o.points).map(String),
+ table:A(o.table).filter(Array.isArray).map(r=>r.map(String)),terms:A(o.terms).filter(t=>Array.isArray(t)&&t.length>=2).map(t=>[String(t[0]),String(t[1])]),
+ check:o.check&&o.check.q?{q:String(o.check.q),a:String(o.check.a||'')}:null,links:A(o.links).map(String)}};
+
+async function rescueOne(deck,i,single){
+ const s=deck.slides[i];if(!S.sample)return;
+ if(single){s.pending=true;s.error='';if(deck===S.deck&&S.n===i+1)renderSlide()}
+ try{
+  const o=await S.sample.json(PROMPT(deck,i,s._text),{images:[s._img],signal:S.job?.ctl.signal});
+  Object.assign(s,clean(o||{},s.n),{pending:false,error:''});
+ }catch(e){
+  if(e?.name==='AbortError'||S.job?.ctl.signal.aborted)throw e;
+  s.pending=true;s.error=aiErr(e)||`${AIN()} could not rescue this slide. Try again.`;
+  if(e?.code==='rate_limited'||e?.code==='not_granted'||e?.code==='bad_key')throw e;
+ }
+ saveDeck(deck);
+ if(deck===S.deck){renderList();if(S.n===i+1)renderSlide()}
+}
+
+async function askSlide(e){
+ e.preventDefault();const q=$('askQ').value.trim(),out=$('askA'),s=slide();if(!q)return;
+ $('askB').disabled=true;out.textContent='Thinking…';
+ try{
+  const blob=s._img||await (await fetch(s.img)).blob();
+  const ctx=`Slide title: ${s.title}\nTakeaway: ${s.gist}\nExplanation: ${s.explain}\nFigure walkthrough: ${(s.figure||[]).join(' | ')}`;
+  await S.sample(`A student studying lecture slides on their own is looking at the attached slide (${S.deck.title}, slide ${s.n}). Here is the study note already written for it:\n${ctx}\n\nTheir question: ${q}\n\nAnswer clearly in plain text (no markdown), in under 200 words, at the level of the course.`,{images:[blob],cache:false,onText:({text})=>{out.textContent=text}});
+ }catch(err){out.textContent=aiErr(err)||'Could not get an answer. Try again.'}
+ $('askB').disabled=false;
+}
+
+/* ---------- PDF intake ---------- */
+const loadScript=src=>new Promise((res,rej)=>{const t=document.createElement('script');t.src=src;t.onload=res;t.onerror=()=>rej(new Error('load '+src));document.head.append(t)});
+let pdfReady;
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const getPdf=()=>pdfReady??=loadScript(PDFJS+'pdf.min.js').then(()=>loadScript(PDFJS+'pdf.worker.min.js')).then(()=>{const L=window['pdfjs-dist/build/pdf'];L.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';return L});
+const status=(t,f)=>{$('status').classList.add('on');$('stText').textContent=t;if(f!=null)$('stBar').style.width=Math.round(f*100)+'%'};
+
+async function handleFile(f){
+ if(!f||!/pdf$/i.test(f.type||f.name))return;
+ if(!S.sample&&S.ai!=='claude'){pendingFile=f;openKey();return}
+ if(S.job){status('Already rescuing a deck. Stop it first.');return}
+ const ctl=new AbortController();S.job={ctl};$('stopBtn').hidden=false;$('upBtn').disabled=true;
+ const deck={id:'d'+Date.now(),title:f.name.replace(/\.pdf$/i,'').replace(/[_-]+/g,' ').trim()||'My slides',created:Date.now(),slides:[]};
+ try{
+  status('Opening the PDF…',0);
+  const L=await getPdf();const pdf=await L.getDocument({data:await f.arrayBuffer()}).promise;const N=pdf.numPages;
+  for(let p=1;p<=N;p++){
+   if(ctl.signal.aborted)throw new DOMException('','AbortError');
+   status(`Reading slide ${p} of ${N}…`,p/N*.15);
+   const pg=await pdf.getPage(p),v0=pg.getViewport({scale:1}),sc=1100/Math.max(v0.width,v0.height),vp=pg.getViewport({scale:sc});
+   const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+   await pg.render({canvasContext:x,viewport:vp}).promise;
+   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));
+   const txt=(await pg.getTextContent()).items.map(t=>t.str).join(' ').replace(/\s+/g,' ').trim();
+   deck.slides.push({n:p,pending:true,_img:blob,_text:txt,title:'',gist:''});
+  }
+  S.decks.push(deck);openDeck(deck,1);saveDeck(deck);
+  if(!S.sample){status('No AI is connected, so slides were loaded without explanations.',1);return}
+  await runRescue(deck,deck.slides.map((_,i)=>i),ctl,.15);
+ }catch(e){
+  status(rescueMsg(e)||(/load/.test(e?.message)?'Could not load the PDF reader. Check your connection and try again.':'Could not read that PDF.'));
+ }finally{S.job=null;$('stopBtn').hidden=true;$('upBtn').disabled=false;setTimeout(()=>{if(!S.job)$('status').classList.remove('on')},6000);renderList();renderSlide()}
+}
+
+const rescueMsg=e=>e?.name==='AbortError'?'Stopped. Finished slides are saved.':e?.code==='rate_limited'?`${AIN()} is busy or the free limit was reached. Slides done so far are saved; explain the rest later.`:e?.code==='bad_key'?'The Gemini key was refused. Check it under “AI key”.':e?.code==='not_granted'?`${AIN()} access was not allowed, so slides were loaded without explanations.`:'';
+async function runRescue(deck,idx,ctl,f0=0){
+ const N=idx.length;let done=0;const queue=[...idx];
+ const worker=async()=>{while(queue.length){if(ctl.signal.aborted)return;const i=queue.shift();await rescueOne(deck,i);done++;status(`Rescuing slides with ${AIN()}: ${done} of ${N} done`,f0+(1-f0)*done/N)}};
+ status(`Rescuing slides with ${AIN()}: 0 of ${N} done`,f0);
+ await Promise.all([worker(),worker()]);
+ status(ctl.signal.aborted?'Stopped. Finished slides are saved.':`Done. All ${N} slides rescued.`,1);
+}
+async function rescueRest(deck){
+ if(S.job||!S.sample)return;const idx=deck.slides.map((s,i)=>s.pending?i:-1).filter(i=>i>=0);if(!idx.length)return;
+ const ctl=new AbortController();S.job={ctl};$('stopBtn').hidden=false;$('upBtn').disabled=true;
+ try{await runRescue(deck,idx,ctl)}catch(e){status(rescueMsg(e)||'Something went wrong. Finished slides are saved.')}
+ finally{S.job=null;$('stopBtn').hidden=true;$('upBtn').disabled=false;setTimeout(()=>{if(!S.job)$('status').classList.remove('on')},6000);renderList();renderSlide()}
+}
+
+/* ---------- export ---------- */
+const toDataURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+async function exportDeck(){
+ const d=S.deck;if(!d)return;const dl=S.downloads;if(!dl){status('Saving files is not available in this view.');return}
+ const btn=$('expBtn');btn.disabled=true;btn.textContent='Building…';
+ try{
+  const parts=[];
+  for(const s of d.slides){
+   const b=s._img||await (await fetch(s.img)).blob();const src=await toDataURL(b);
+   if(s.pending){parts.push(`<section><img src="${src}" alt=""><p><em>Slide ${s.n} was not rescued.</em></p></section>`);continue}
+   parts.push(`<section><p class="n">Slide ${s.n}</p><h2>${esc(s.title)}</h2><p class="g">${esc(s.gist)}</p><div class="c"><div><img src="${src}" alt="Slide ${s.n}">${s.figure?.length?`<h3>Reading the figure</h3><ol>${s.figure.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}</div><div>${s.explain?`<h3>What the lecturer is explaining</h3><p>${esc(s.explain)}</p>`:''}${s.table?.length>1?`<table>${s.table.map((r,i)=>`<tr>${r.map(c=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`:''}${s.points?.length?`<h3>Remember</h3><ul>${s.points.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${s.terms?.length?`<h3>Terms</h3><dl>${s.terms.map(([t,x])=>`<dt>${esc(t)}</dt><dd>${esc(x)}</dd>`).join('')}</dl>`:''}${s.check?`<h3>Check yourself</h3><details><summary>${esc(s.check.q)}</summary><p>${esc(s.check.a)}</p></details>`:''}${(s.links||[]).filter(u=>/^https:\/\//.test(u)).map(u=>`<p><a href="${esc(u)}">${esc(u)}</a></p>`).join('')}</div></div></section>`);
+  }
+  for(const pp of papersFor(d)){parts.push(`<section><h2>${esc(pp.title)}</h2><p>${esc(pp.note)}</p>${pp.questions.map((q,i)=>`<div class="q">${q.section&&q.section!==pp.questions[i-1]?.section&&pp.sections?.[q.section]?`<h3>${esc(pp.sections[q.section])}</h3>`:''}<p style="white-space:pre-wrap"><b>${esc(q.label||'Q'+(i+1))}</b> (${q.marks} mark${q.marks>1?'s':''}) ${esc(q.stem)}</p>${q.type==='mcq'?`<ol type="A">${q.options.map(o=>`<li>${esc(o)}</li>`).join('')}</ol><details><summary>Answer</summary><p><b>${'ABCDEF'[q.answer]}.</b> ${esc(q.explain)}</p></details>`:`<details><summary>Mark scheme and model answer</summary><ul>${q.scheme.map(([t,m])=>`<li>${esc(t)} [${esc(m)}]</li>`).join('')}</ul><p>${esc(q.model)}</p></details>`}</div>`).join('')}</section>`)}
+  const html=`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.title)}: study guide</title><style>body{font:16px/1.55 system-ui,sans-serif;color:#2a1830;max-width:1100px;margin:0 auto;padding:24px}h1{font-size:36px}h2{font-size:26px;margin:.2em 0}h3{font-size:16px;margin:1.2em 0 .4em}.n{color:#6b2f96;font-weight:700;margin:0}.g{font-size:18px;font-weight:500}section{padding:28px 0;border-top:2px solid #dde2ee;break-inside:avoid}.c{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}img{max-width:100%;border:1px solid #dde2ee;border-radius:8px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #dde2ee;padding:6px;text-align:left}dt{font-weight:700}dd{margin:0 0 8px}summary{cursor:pointer;font-weight:600}@media(max-width:700px){.c{grid-template-columns:1fr}}@media print{section{break-inside:avoid}}</style></head><body><h1>${esc(d.title)}</h1><p>Study guide made with Slide Rescue. Explanations are written by Claude; check anything important against your textbook.</p>${parts.join('')}</body></html>`;
+  await dl.save({filename:d.title.replace(/[–—]/g,'-').replace(/[^\w\- ]+/g,'').trim()+' study guide.html',data:new Blob([html])});
+ }catch(e){if(e?.code&&e.code!=='declined')status('Could not save the file.')}
+ btn.disabled=false;btn.textContent='Export study guide';
+}
+
+
+/* ---------- exam practice ---------- */
+const TYPES={mcq:'Multiple choice',short:'Short answer',long:'Long answer'};
+const ansKey=id=>'sr-ans-'+id;
+const loadAns=id=>{try{return JSON.parse(localStorage.getItem(ansKey(id)))||{}}catch{return{}}};
+let saveT;const saveAns=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{S.paper&&localStorage.setItem(ansKey(S.paper.id),JSON.stringify(S.ans))}catch{}},300)};
+const papersFor=d=>S.papers.filter(p=>p.deckId===d?.id);
+const rangeTxt=a=>{const v=[...new Set(a)].sort((x,y)=>x-y);return v.length>3?`${v[0]}–${v[v.length-1]}`:v.join(', ')};
+function setMode(m,push=true){S.mode=m;document.body.classList.toggle('exam',m==='exam');$('mSlides').setAttribute('aria-pressed',m!=='exam');$('mExam').setAttribute('aria-pressed',m==='exam');if(push)history.replaceState(null,'',m==='exam'?'#exam':'#s'+S.n);if(m==='exam')renderExam();else{renderSlide();renderList()}}
+function pickPaper(p){S.paper=p||null;S.ans=p?loadAns(p.id):{}}
+function scoreHTML(){const p=S.paper;if(!p)return'';const tot=p.questions.reduce((a,q)=>a+q.marks,0);let got=0,tried=0;
+ for(const q of p.questions){const a=S.ans[q.id];if(!a)continue;if(q.type==='mcq'&&a.checked){tried+=q.marks;if(a.pick===q.answer)got+=q.marks}else if(q.type!=='mcq'&&a.mark){tried+=q.marks;got+=a.mark.score}}
+ return `<b>${got}<span class="small muted" style="font-weight:500"> / ${tried}</span></b><span class="small muted">${tried?'marks on questions marked so far':'Answer a question to start your score'} · paper total ${tot}</span>`}
+function qHTML(q,i){const a=S.ans[q.id]||{};
+ const src=q.slides?.length?`<button class="src" data-go="${q.slides[0]}">From slide${q.slides.length>1?'s':''} ${esc(rangeTxt(q.slides))}</button>`:'';
+ let body;
+ if(q.type==='mcq'){
+  body=`<div class="opts" role="radiogroup" aria-label="Options for question ${i+1}">${q.options.map((o,j)=>`<label class="opt ${a.checked&&j===q.answer?'ok':''}"><input type="radio" name="o-${esc(q.id)}" value="${j}" ${a.pick===j?'checked':''} ${a.checked?'disabled':''}><span class="L">${'ABCDEF'[j]}</span><span>${esc(o)}</span></label>`).join('')}</div>`+
+  (a.checked?`<div class="fb ${a.pick===q.answer?'ok':''}"><b>${a.pick===q.answer?'Correct.':`Not quite: the answer is ${'ABCDEF'[q.answer]}.`}</b> ${esc(q.explain)}</div><div class="row" style="margin-top:10px"><button class="btn" data-act="retry" data-q="${esc(q.id)}">Try again</button></div>`:`<div class="row"><button class="btn pri" data-act="check" data-q="${esc(q.id)}">Check answer</button></div>`);
+ }else{
+  body=`<textarea id="t-${esc(q.id)}" data-q="${esc(q.id)}" rows="${q.type==='long'?10:5}" placeholder="Write your answer as you would in the exam" aria-label="Your answer to question ${i+1}">${esc(a.text||'')}</textarea>
+  <div class="row">${S.sample?`<button class="btn pri" data-act="mark" data-q="${esc(q.id)}" ${a.busy?'disabled':''}>${a.busy?'Marking…':a.mark?'Mark again':'Mark my answer'}</button>`:''}<button class="btn" data-act="scheme" data-q="${esc(q.id)}" aria-expanded="${!!a.show}">${a.show?'Hide':'Show'} mark scheme</button></div>
+  ${a.err?`<div class="fb">${esc(a.err)}</div>`:''}
+  ${a.mark?`<div class="fb ${a.mark.score>=q.marks*.7?'ok':a.mark.score>0?'mid':''}"><b>${a.mark.score} / ${q.marks}.</b> ${esc(a.mark.feedback)}${a.mark.missed.length?`<ul>${a.mark.missed.map(m=>`<li>Missed: ${esc(m)}</li>`).join('')}</ul>`:''}</div>`:''}
+  ${a.show?`<div class="scheme"><h4>Mark scheme</h4><ul>${q.scheme.map(([t,m])=>`<li><span>${esc(t)}</span><b>${esc(m)}</b></li>`).join('')}</ul><h4>Model answer</h4><p>${esc(q.model)}</p></div>`:''}`;
+ }
+ return `<article class="card q" id="q-${esc(q.id)}"><div class="qh"><span class="qn">${esc(q.label||"Q"+(i+1))}</span><span class="pill">${TYPES[q.type]}</span><span class="pill">${q.marks} mark${q.marks>1?'s':''}</span>${src}</div><p class="stem">${esc(q.stem)}</p>${body}</article>`}
+function refreshQ(id){const p=S.paper,i=p.questions.findIndex(q=>q.id===id),el=$('q-'+id);if(i<0||!el)return;el.outerHTML=qHTML(p.questions[i],i);$('score')&&($('score').innerHTML=scoreHTML())}
+function renderExam(){
+ const d=S.deck;if(!d){$('exam').innerHTML='<div class="ex"><div class="empty"><div><h2 style="font-size:32px;margin-bottom:10px">Exam practice</h2><p class="muted">Rescue a lecture PDF first. Then come back here to make exam-style questions from it, with mark schemes, and have your answers marked.</p><p><button class="btn pri" data-up>Rescue a PDF</button></p></div></div></div>';return}const ps=papersFor(d);if(!ps.includes(S.paper))pickPaper(ps[ps.length-1]);
+ const p=S.paper,N=d.slides.length,ready=d.slides.filter(s=>!s.pending).length;
+ const G=S.gen||{};
+ const gen=`<details class="card gen" ${!p||G.open?'open':''}><summary>Write a new practice paper</summary>
+ ${S.sample?`<form id="genF">
+  <div class="grid"><label>From slide<input type="number" id="gFrom" min="1" max="${N}" value="${G.from||1}"></label><label>To slide<input type="number" id="gTo" min="1" max="${N}" value="${G.to||N}"></label>
+  <label>Questions<select id="gN">${[6,10,15,20].map(n=>`<option ${(G.n||10)==n?'selected':''}>${n}</option>`).join('')}</select></label>
+  <label>Difficulty<select id="gD"><option value="std">Standard exam</option><option value="hard" ${G.d==='hard'?'selected':''}>Hard (application and data)</option></select></label></div>
+  <div class="ck" role="group" aria-label="Question types"><label><input type="checkbox" id="gM" ${G.m===false?'':'checked'}> Multiple choice</label><label><input type="checkbox" id="gS" ${G.s===false?'':'checked'}> Short answer</label><label><input type="checkbox" id="gL" ${G.l===false?'':'checked'}> Long answer</label></div>
+  <div class="prow"><input type="file" id="styleFile" accept="application/pdf,.pdf,.txt,text/plain" hidden><button type="button" class="btn" id="styleBtn">${S.style?'Change past paper':'Match a real past paper (optional)'}</button>${S.style?`<span class="small">Copying the style of <b>${esc(S.style.name)}</b></span><button type="button" class="btn" id="styleX">Remove</button>`:'<span class="small muted">Upload one of your course’s past papers and the questions will copy its format and mark allocation.</span>'}</div>
+  ${ready<N?`<p class="small muted" style="margin:0">${N-ready} slide${N-ready>1?'s are':' is'} not rescued yet, so ${N-ready>1?'they are':'it is'} left out.</p>`:''}
+  <div class="prow"><button class="btn pri" id="genB" ${S.genBusy?'disabled':''}>${S.genBusy?'Writing questions… (about a minute)':'Write paper'}</button><span class="small muted" id="genMsg">${esc(S.genMsg||'')}</span></div>
+ </form>`:'<p class="muted" style="margin:10px 0 0">Writing new papers needs an AI. <button class="btn" data-key type="button">Add a free AI key</button></p>'}</details>`;
+ $('exam').innerHTML=`<div class="ex">
+  <div class="exhead"><div><h2>${p?esc(p.title):'Exam practice'}</h2><p class="muted">${p?esc(p.note):`Turn “${esc(d.title)}” into exam-style questions with mark schemes. ${AIN()} marks your written answers.`}</p></div>${p?`<div class="score" id="score">${scoreHTML()}</div>`:''}</div>
+  ${ps.length?`<div class="prow"><label for="pSel" class="small">Paper</label><select id="pSel">${ps.map(x=>`<option value="${esc(x.id)}" ${x===p?'selected':''}>${esc(x.title)}</option>`).join('')}</select>${p&&!p.builtin?'<button class="btn" id="pDel">Delete paper</button>':''}${p?'<button class="btn" id="pReset">Clear my answers</button>':''}</div>`:''}
+  ${gen}
+  ${p?p.questions.map((q,i)=>(q.section&&q.section!==p.questions[i-1]?.section&&p.sections?.[q.section]?`<h3 class="sec">${esc(p.sections[q.section])}</h3>`:'')+qHTML(q,i)).join(''):''}
+ </div>`;
+}
+const cleanQ=(q,i)=>{const n=x=>Math.max(1,Math.round(+x||1));const A=x=>Array.isArray(x)?x:[];
+ const t=['mcq','short','long'].includes(q?.type)?q.type:null;if(!t||!q.stem)return null;
+ const b={id:'q'+(i+1),label:q.label?String(q.label).slice(0,14):undefined,section:q.section?String(q.section).slice(0,4):undefined,type:t,marks:n(q.marks),slides:A(q.slides).map(Number).filter(Boolean),stem:String(q.stem)};
+ if(t==='mcq'){const o=A(q.options).map(String);const a=+q.answer;if(o.length<2||!(a>=0&&a<o.length))return null;return{...b,options:o,answer:a,explain:String(q.explain||'')}}
+ const sc=A(q.scheme).filter(r=>Array.isArray(r)&&r.length>=2).map(r=>[String(r[0]),Math.max(0,+r[1]||0)]);if(!sc.length)return null;
+ return{...b,scheme:sc,model:String(q.model||'')}};
+async function genPaper(e){
+ e.preventDefault();const d=S.deck,N=d.slides.length;
+ const G=S.gen={open:true,from:Math.max(1,Math.min(N,+$('gFrom').value||1)),to:Math.max(1,Math.min(N,+$('gTo').value||N)),n:+$('gN').value,d:$('gD').value,m:$('gM').checked,s:$('gS').checked,l:$('gL').checked};
+ if(G.from>G.to)[G.from,G.to]=[G.to,G.from];
+ const types=[['mcq',G.m,'multiple choice (4 or 5 options, one correct)'],['short',G.s,'short answer (2 to 5 marks)'],['long',G.l,'long / essay answer (6 to 12 marks)']].filter(x=>x[1]);
+ const msg=t=>{S.genMsg=t;$('genMsg')&&($('genMsg').textContent=t)};
+ if(!types.length)return msg('Pick at least one question type.');
+ const notes=d.slides.filter(s=>s.n>=G.from&&s.n<=G.to&&!s.pending&&!['blank','title','link'].includes(s.kind)).map(s=>`[Slide ${s.n}] ${s.title}. ${s.gist} ${s.explain||''} Key points: ${(s.points||[]).join('; ')}${s.table?.length>1?' Table: '+s.table.map(r=>r.join(' | ')).join(' / '):''}${s.terms?.length?' Terms: '+s.terms.map(t=>t.join(' = ')).join('; '):''}`).join('\n').slice(0,45000);
+ if(!notes)return msg('There are no rescued slides in that range yet.');
+ S.genBusy=true;S.genMsg='';renderExam();
+ try{
+  const r=await S.sample.json(`You are a university lecturer setting an exam paper for the lecture "${d.title}". Write ${G.n} exam questions based only on the lecture notes below (they are study notes written from the lecture slides).
+Use these question types: ${types.map(t=>t[2]).join('; ')}. Use more multiple-choice than long questions, and cover the whole range of the notes rather than one topic.
+${G.d==='hard'?'Make them challenging: application, prediction of experimental or mutation outcomes, interpreting sequences or data, and comparisons, as in a hard final exam.':'Test both recall and understanding, like a typical university end-of-term paper.'}
+${S.style?`Below is text from a real past paper for this course. Copy its style: question formats, phrasing, how marks are allocated and the level of detail. Copy its sections, the number of answer options in multiple choice, how multi-part questions are numbered and how marks are allocated, and its emphasis on explaining mechanisms and designing experiments if it has that. Do NOT reuse its questions, and base content only on the lecture notes.
+<past_paper>
+${S.style.text}
+</past_paper>`:''}
+Lecture notes:
+${notes}
+
+Return only JSON: {"title": a short title for the paper, "sections": an object mapping each section letter you use to its heading with instructions and total marks (or {} if no sections), "questions": [...]}. Each question has:
+- "label": its number as it would be printed, e.g. "A3" or "B2(b)" (for multi-part questions, make each part its own question and repeat the shared scenario in its stem)
+- "section": the section letter (or "")
+- "type": "mcq", "short" or "long"
+- "marks": an integer (mcq 1; short 2 to 5; long 6 to 12)
+- "slides": the slide numbers it is based on
+- "stem": the question text (it may include a short sequence, scenario or data)
+- for mcq: "options" (4 or 5 strings, no letter prefixes), "answer" (0-based index of the single correct option), "explain" (why it is right and why the tempting wrong options are wrong)
+- for short and long: "scheme" (array of [marking point, marks] whose marks add up to "marks"), "model" (a model answer that would get full marks)
+Make wrong options plausible. Every fact must be supported by the notes.`,{modelTier:'complex'});
+  const qs=(Array.isArray(r?.questions)?r.questions:[]).map(cleanQ).filter(Boolean);
+  if(!qs.length)throw new Error('empty');
+  const secs={};if(r?.sections&&typeof r.sections==='object')for(const[k,v]of Object.entries(r.sections))if(qs.some(q=>q.section===k))secs[k]=String(v).slice(0,200);
+  const p={id:'p'+Date.now(),deckId:d.id,created:Date.now(),sections:secs,title:String(r.title||`Practice paper ${papersFor(d).length+1}`).slice(0,90),
+   note:`${qs.length} questions written by ${AIN()} from slides ${G.from}–${G.to}${S.style?`, in the style of ${S.style.name}`:''}. Not real past-paper questions.`,questions:qs};
+  S.papers.push(p);idb.papers.put(p);pickPaper(p);S.gen.open=false;
+ }catch(err){S.genMsg=aiErr(err)||'Could not write the paper. Try again, maybe with fewer questions.'}
+ S.genBusy=false;renderExam();$('exam').scrollTop=0;
+}
+async function markQ(q){
+ const a=S.ans[q.id]??={};a.text=($('t-'+q.id)?.value||'').trim();a.err='';
+ if(!a.text){a.err='Write an answer first.';return refreshQ(q.id)}
+ a.busy=true;refreshQ(q.id);
+ try{const r=await S.sample.json(`You are an examiner marking a university exam answer strictly but fairly against a mark scheme.
+Question (${q.marks} marks): ${q.stem}
+Mark scheme (point: marks):
+${q.scheme.map(([t,m])=>`- ${t}: ${m}`).join('\n')}
+Model answer: ${q.model}
+
+Student answer:
+<answer>
+${a.text.slice(0,8000)}
+</answer>
+
+Award marks only for points the student actually makes; different wording that shows the same understanding is fine. Do not award marks for wrong statements. Return only JSON: {"score": an integer from 0 to ${q.marks}, "feedback": "2 or 3 sentences to the student: what was good and exactly how to gain the missing marks", "missed": ["each mark-scheme point they missed, briefly"]}`,{cache:false});
+  a.mark={score:Math.max(0,Math.min(q.marks,Math.round(+r?.score||0))),feedback:String(r?.feedback||''),missed:(Array.isArray(r?.missed)?r.missed:[]).map(String).slice(0,8)};
+ }catch(err){a.err=aiErr(err)||'Could not mark this answer. Try again.'}
+ a.busy=false;saveAns();refreshQ(q.id);
+}
+async function readStyle(f){
+ if(!f)return;const msg=t=>{S.genMsg=t;$('genMsg')&&($('genMsg').textContent=t)};
+ try{let text='';
+  if(/pdf$/i.test(f.type||f.name)){msg('Reading the past paper…');const L=await getPdf();const pdf=await L.getDocument({data:await f.arrayBuffer()}).promise;
+   const lines=[];for(let i=1;i<=pdf.numPages&&i<=30;i++){let ln='',y=null;for(const t of (await (await pdf.getPage(i)).getTextContent()).items){const ty=t.transform?.[5];if(y!==null&&Math.abs(ty-y)>2){lines.push(ln.trim());ln=''}y=ty;ln+=t.str+' '}lines.push(ln.trim())}
+   const cnt={};for(const l of lines)cnt[l]=(cnt[l]||0)+1;text=lines.filter(l=>l&&!(cnt[l]>2&&l.length>8)&&!/^page \d+ of \d+$/i.test(l)).join('\n');}
+  else text=await f.text();
+  text=text.replace(/[ \t]+/g,' ').trim().slice(0,16000);
+  if(text.length<80){msg('Could not read text from that file. A scanned paper has no text layer, so it cannot be used.');return}
+  S.style={name:f.name,text};S.genMsg='';
+ }catch{msg('Could not read that file.');return}
+ S.gen={...(S.gen||{}),open:true};renderExam();
+}
+$('mSlides').addEventListener('click',()=>setMode('slides'));
+$('mExam').addEventListener('click',()=>setMode('exam'));
+$('exam').addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){setMode('slides',false);go(+g.dataset.go);return}
+ const t=e.target.closest('[data-act]');
+ if(t){const q=S.paper.questions.find(x=>x.id===t.dataset.q),a=S.ans[q.id]??={};
+  if(t.dataset.act==='check'){const c=document.querySelector(`input[name="o-${CSS.escape(q.id)}"]:checked`);if(!c)return;a.pick=+c.value;a.checked=true}
+  if(t.dataset.act==='retry'){a.checked=false;a.pick=undefined}
+  if(t.dataset.act==='scheme'){a.text=$('t-'+q.id)?.value??a.text;a.show=!a.show}
+  if(t.dataset.act==='mark')return markQ(q);
+  saveAns();refreshQ(q.id);return}
+ if(e.target.id==='styleBtn')$('styleFile').click();
+ if(e.target.id==='styleX'){S.style=null;renderExam()}
+ if(e.target.id==='pReset'){S.ans={};saveAns();renderExam()}
+ if(e.target.id==='pDel'){const b=e.target;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete';return}
+  idb.papers.del(S.paper.id);try{localStorage.removeItem(ansKey(S.paper.id))}catch{}S.papers=S.papers.filter(x=>x!==S.paper);pickPaper(null);renderExam()}
+});
+$('exam').addEventListener('change',e=>{if(e.target.id==='pSel'){pickPaper(S.papers.find(x=>x.id===e.target.value));renderExam()}if(e.target.id==='styleFile'){readStyle(e.target.files[0]);e.target.value=''}if(e.target.type==='radio'){const q=e.target.name.slice(2);(S.ans[q]??={}).pick=+e.target.value;saveAns()}});
+$('exam').addEventListener('input',e=>{const q=e.target.dataset?.q;if(e.target.tagName==='TEXTAREA'&&q){(S.ans[q]??={}).text=e.target.value;saveAns()}});
+$('exam').addEventListener('submit',genPaper);
+$('exam').addEventListener('toggle',e=>{if(e.target.classList?.contains('gen'))S.gen={...(S.gen||{}),open:e.target.open}},true);
+
+/* ---------- events ---------- */
+$('upBtn').addEventListener('click',()=>$('file').click());
+addEventListener('click',e=>{if(e.target.closest('[data-up]'))$('file').click()});
+$('file').addEventListener('change',e=>{handleFile(e.target.files[0]);e.target.value=''});
+$('stopBtn').addEventListener('click',()=>S.job?.ctl.abort());
+$('expBtn').addEventListener('click',exportDeck);
+$('delBtn').addEventListener('click',async()=>{const d=S.deck;if(!d||d.id==='example')return;if($('delBtn').dataset.sure!=='1'){$('delBtn').dataset.sure='1';$('delBtn').textContent='Tap again to remove';setTimeout(()=>{$('delBtn').dataset.sure='';$('delBtn').textContent='Remove deck'},3000);return}
+ await idb.del(d.id);for(const x of papersFor(d))idb.papers.del(x.id);S.papers=S.papers.filter(x=>x.deckId!==d.id);S.decks=S.decks.filter(x=>x!==d);$('delBtn').dataset.sure='';$('delBtn').textContent='Remove deck';openDeck(S.decks[0])});
+$('deckSel').addEventListener('change',e=>openDeck(S.decks.find(d=>d.id===e.target.value)));
+$('search').addEventListener('input',e=>{S.q=e.target.value;renderList()});
+for(const[id,f]of[['fAll','all'],['fImg','img']])$(id).addEventListener('click',()=>{S.filter=f;$('fAll').setAttribute('aria-pressed',f==='all');$('fImg').setAttribute('aria-pressed',f==='img');renderList()});
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(b)go(+b.dataset.n)});
+$('lb').addEventListener('click',()=>$('lb').classList.remove('on'));
+addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea')||S.mode==='exam')return;if(e.key==='Escape')$('lb').classList.remove('on');if(e.key==='ArrowRight')go(S.n+1);if(e.key==='ArrowLeft')go(S.n-1)});
+addEventListener('hashchange',()=>{if(location.hash==='#exam'){if(S.mode!=='exam')setMode('exam',false);return}const m=location.hash.match(/^#s(\d+)$/);if(m&&(+m[1]!==S.n||S.mode==='exam'))go(+m[1],false)});
+let dz=0;addEventListener('dragenter',e=>{if(e.dataTransfer?.types?.includes('Files')){dz++;$('drop').classList.add('on')}});
+addEventListener('dragleave',()=>{if(--dz<=0){dz=0;$('drop').classList.remove('on')}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();dz=0;$('drop').classList.remove('on');handleFile(e.dataTransfer.files[0])});
+
+/* ---------- boot ---------- */
+async function start(saved){
+ let ex;
+ try{const r=await fetch('example.json');if(!r.ok)throw 0;ex=await r.json();ex.id='example'}catch{ex=null}
+ S.decks=ex?[ex]:[];S.papers=(ex?.papers||[]).map(p=>({...p,deckId:'example',builtin:true}));if(ex)delete ex.papers;
+ for(const p of (await idb.papers.all()).sort((a,b)=>a.created-b.created))S.papers.push(p);
+ for(const d of (await idb.all()).sort((a,b)=>a.created-b.created)){d.slides.forEach((s,i)=>{s._img=d.blobs?.[i]||null});delete d.blobs;S.decks.push(d)}
+ const want=S.decks.find(d=>d.id===saved?.deck)||ex||S.decks[0];
+ const m=location.hash.match(/^#s(\d+)$/);S.restoreQ=saved?.ask||null;
+ if(location.hash==='#exam'||(!m&&saved?.mode==='exam')){S.mode='exam';document.body.classList.add('exam');$('mSlides').setAttribute('aria-pressed',false);$('mExam').setAttribute('aria-pressed',true)}
+ if(saved?.paper){const pp=S.papers.find(x=>x.id===saved.paper&&x.deckId===want?.id);if(pp)pickPaper(pp)}
+ openDeck(want,m?+m[1]:saved?.n||1);
+ window.claude?.hot?.snapshot?.(()=>({deck:S.deck?.id,n:S.n,mode:S.mode,paper:S.paper?.id,ask:$('askQ')?.value||''}));
+ setGemini();refreshAI();
+ Promise.resolve(window.claude?.use?.('sample')).then(async s=>{if(!s)return;try{const l=await s.limits();if(l&&l.images===false)return}catch{}S.ai='claude';S.sample=s;refreshAI()}).catch(()=>{});
+ const plainDl={save:async({filename,data})=>{const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);return{status:'saved'}}};
+ if(!window.claude){S.downloads=plainDl;$('expBtn').hidden=!S.deck}
+ else Promise.resolve(window.claude.use?.('downloads')).then(d=>{S.downloads=d||null;$('expBtn').hidden=!S.downloads||!S.deck}).catch(()=>{$('expBtn').hidden=true});
+}
+$('expBtn').hidden=true;$('stopBtn').hidden=true;$('keyBtn').hidden=true;
+document.addEventListener('click',e=>{if(e.target.closest('[data-key]'))openKey()});
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
